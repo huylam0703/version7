@@ -10,6 +10,7 @@ import vn.farm.alert.entity.AlertStatus;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.Collection;
 
 public interface AlertRepository
         extends JpaRepository<Alert, UUID>, JpaSpecificationExecutor<Alert> {
@@ -26,4 +27,11 @@ public interface AlertRepository
     boolean existsByMissionIdAndAlertType(UUID missionId, String alertType);
 
     boolean existsByReadingId(UUID readingId);
+
+    boolean existsByNodeIdAndSensorCodeAndAlertTypeAndStatusIn(
+            UUID nodeId,
+            String sensorCode,
+            String alertType,
+            Collection<AlertStatus> statuses
+    );
 }
