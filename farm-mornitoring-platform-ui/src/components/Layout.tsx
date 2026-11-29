@@ -42,7 +42,7 @@ const NAV: NavItem[] = [
   { to: '/reports', label: 'Reports', icon: FileBarChart, roles: ['ADMIN'], group: 'Admin' },
   { to: '/users', label: 'User management', icon: Users, roles: ['ADMIN'], group: 'Admin' },
   { to: '/operator', label: 'Operator dashboard', icon: LayoutDashboard, roles: ['OPERATOR'], group: 'Overview' },
-  { to: '/nodes', label: 'Sensor nodes', icon: Radio, roles: ['OPERATOR'], group: 'Equipment' },
+  { to: '/nodes', label: 'Sensor nodes', icon: Radio, roles: ['ADMIN', 'OPERATOR'], group: 'Sensors' },
   { to: '/uavs', label: 'UAVs', icon: Plane, roles: ['OPERATOR'], group: 'Equipment' },
   { to: '/gateways', label: 'Mobile gateways', icon: Router, roles: ['OPERATOR'], group: 'Equipment' },
   { to: '/missions', label: 'Missions', icon: Waypoints, roles: ['OPERATOR'], group: 'Missions' },
