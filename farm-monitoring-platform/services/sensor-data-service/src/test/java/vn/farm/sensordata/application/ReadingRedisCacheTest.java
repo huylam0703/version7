@@ -20,10 +20,7 @@ import vn.farm.sensordata.persistence.SensorReadingRepository;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -151,7 +148,11 @@ class ReadingRedisCacheTest {
     @Test
     void invalidatesResultsWhenAPartiallyStoredBatchFails() {
         var repository = mock(SensorReadingRepository.class);
-        var service = new SensorReadingService(repository, cache);
+        var service = new SensorReadingService(
+                repository,
+                cache,
+                Optional.empty()
+        );
         var stored = mock(SensorReading.class);
         when(stored.getId()).thenReturn(1L);
         when(repository.saveAndFlush(any(SensorReading.class))).thenReturn(stored)
