@@ -258,9 +258,14 @@ services:
         SERVICE_PATH: services/alert-service
     depends_on: *wait-db
     environment:
-      SPRING_DATASOURCE_URL: jdbc:sqlserver://sqlserver:1433;databaseName=alert_db;encrypt=true;trustServerCertificate=true
+      AUTH_JWKS_URI: http://user-auth-service:8080/.well-known/jwks.json
+      SPRING_DATASOURCE_URL: "jdbc:sqlserver://sqlserver:1433;databaseName=alert_db;encrypt=true;trustServerCertificate=true"
       SPRING_DATASOURCE_USERNAME: sa
       SPRING_DATASOURCE_PASSWORD: ${MSSQL_SA_PASSWORD}
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
     ports: ["8085:8080"]
     networks:
       - farm-network
