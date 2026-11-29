@@ -1,0 +1,12 @@
+$kind: http-request
+url: "{{alerts_base}}/alerts/{{alertId}}"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('HTTP 200', () => pm.response.to.have.status(200));
+      if (pm.response.code === 200) {
+      pm.test('Trạng thái NEW', () => pm.expect(pm.response.json().result.status).to.eql('NEW'));
+      }
+    language: text/javascript
+order: 3000
