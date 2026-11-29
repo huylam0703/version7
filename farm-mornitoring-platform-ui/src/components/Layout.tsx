@@ -31,32 +31,32 @@ import { formatDate } from '../helpers'
 type NavItem = { to: string; label: string; icon: typeof LayoutDashboard; roles: UserRole[]; group: string }
 
 const NAV: NavItem[] = [
-  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['ADMIN'], group: 'Overview' },
-  { to: '/farms', label: 'Farm management', icon: LandPlot, roles: ['ADMIN'], group: 'Farm' },
-  { to: '/zones', label: 'Zone management', icon: Map, roles: ['ADMIN'], group: 'Farm' },
-  { to: '/sensors/monitor', label: 'Sensor monitoring', icon: Activity, roles: ['ADMIN'], group: 'Sensors' },
-  { to: '/sensors/history', label: 'Sensor history', icon: History, roles: ['ADMIN'], group: 'Sensors' },
-  { to: '/sensors/compare', label: 'Data comparison', icon: GitCompare, roles: ['ADMIN'], group: 'Sensors' },
-  { to: '/alerts', label: 'Alert management', icon: TriangleAlert, roles: ['ADMIN'], group: 'Alerts' },
-  { to: '/alerts/thresholds', label: 'Alert thresholds', icon: SlidersHorizontal, roles: ['ADMIN'], group: 'Alerts' },
-  { to: '/reports', label: 'Reports', icon: FileBarChart, roles: ['ADMIN'], group: 'Admin' },
-  { to: '/users', label: 'User management', icon: Users, roles: ['ADMIN'], group: 'Admin' },
-  { to: '/operator', label: 'Operator dashboard', icon: LayoutDashboard, roles: ['OPERATOR'], group: 'Overview' },
-  { to: '/nodes', label: 'Sensor nodes', icon: Radio, roles: ['ADMIN', 'OPERATOR'], group: 'Sensors' },
-  { to: '/uavs', label: 'UAVs', icon: Plane, roles: ['OPERATOR'], group: 'Equipment' },
-  { to: '/gateways', label: 'Mobile gateways', icon: Router, roles: ['OPERATOR'], group: 'Equipment' },
-  { to: '/missions', label: 'Missions', icon: Waypoints, roles: ['OPERATOR'], group: 'Missions' },
-  { to: '/missions/new', label: 'Create mission', icon: Plus, roles: ['OPERATOR'], group: 'Missions' },
-  { to: '/notifications', label: 'Notifications', icon: Bell, roles: ['ADMIN', 'OPERATOR'], group: 'Account' },
-  { to: '/settings', label: 'Account settings', icon: Settings, roles: ['ADMIN', 'OPERATOR'], group: 'Account' },
+  { to: '/dashboard', label: 'Tổng quan', icon: LayoutDashboard, roles: ['ADMIN'], group: 'Tổng quan' },
+  { to: '/farms', label: 'Quản lý trang trại', icon: LandPlot, roles: ['ADMIN'], group: 'Trang trại' },
+  { to: '/zones', label: 'Quản lý phân khu', icon: Map, roles: ['ADMIN'], group: 'Trang trại' },
+  { to: '/sensors/monitor', label: 'Giám sát cảm biến', icon: Activity, roles: ['ADMIN'], group: 'Cảm biến' },
+  { to: '/sensors/history', label: 'Lịch sử dữ liệu cảm biến', icon: History, roles: ['ADMIN'], group: 'Cảm biến' },
+  { to: '/sensors/compare', label: 'So sánh dữ liệu', icon: GitCompare, roles: ['ADMIN'], group: 'Cảm biến' },
+  { to: '/alerts', label: 'Quản lý cảnh báo', icon: TriangleAlert, roles: ['ADMIN'], group: 'Cảnh báo' },
+  { to: '/alerts/thresholds', label: 'Ngưỡng cảnh báo', icon: SlidersHorizontal, roles: ['ADMIN'], group: 'Cảnh báo' },
+  { to: '/reports', label: 'Báo cáo', icon: FileBarChart, roles: ['ADMIN'], group: 'Quản trị' },
+  { to: '/users', label: 'Quản lý người dùng', icon: Users, roles: ['ADMIN'], group: 'Quản trị' },
+  { to: '/operator', label: 'Tổng quan vận hành', icon: LayoutDashboard, roles: ['OPERATOR'], group: 'Tổng quan' },
+  { to: '/nodes', label: 'Nút cảm biến', icon: Radio, roles: ['ADMIN', 'OPERATOR'], group: 'Thiết bị' },
+  { to: '/uavs', label: 'Thiết bị bay UAV', icon: Plane, roles: ['OPERATOR'], group: 'Thiết bị' },
+  { to: '/gateways', label: 'Bộ thu di động', icon: Router, roles: ['OPERATOR'], group: 'Thiết bị' },
+  { to: '/missions', label: 'Nhiệm vụ', icon: Waypoints, roles: ['OPERATOR'], group: 'Nhiệm vụ' },
+  { to: '/missions/new', label: 'Tạo nhiệm vụ', icon: Plus, roles: ['OPERATOR'], group: 'Nhiệm vụ' },
+  { to: '/notifications', label: 'Thông báo', icon: Bell, roles: ['ADMIN', 'OPERATOR'], group: 'Tài khoản' },
+  { to: '/settings', label: 'Cài đặt tài khoản', icon: Settings, roles: ['ADMIN', 'OPERATOR'], group: 'Tài khoản' },
 ]
 
 function crumbs(path: string) {
   const item = NAV.find((entry) => entry.to === path)
-  if (item) return ['Home', item.group, item.label]
-  if (path.includes('/results')) return ['Home', 'Missions', 'Mission results']
-  if (path.startsWith('/missions/')) return ['Home', 'Missions', 'Mission monitoring']
-  return ['Home', 'Fieldline']
+  if (item) return ['Trang chủ', item.group, item.label]
+  if (path.includes('/results')) return ['Trang chủ', 'Nhiệm vụ', 'Kết quả nhiệm vụ']
+  if (path.startsWith('/missions/')) return ['Trang chủ', 'Nhiệm vụ', 'Theo dõi nhiệm vụ']
+  return ['Trang chủ', 'Fieldline']
 }
 
 export function AppLayout() {
@@ -111,7 +111,7 @@ export function AppLayout() {
         {!compact ? (
           <div>
             <p className="text-sm font-semibold tracking-wide text-white">Fieldline</p>
-            <p className="text-[11px] text-stone-400">Farm collection platform</p>
+            <p className="text-[11px] text-stone-400">Nền tảng thu thập dữ liệu trang trại</p>
           </div>
         ) : (
           <span className="mx-auto text-sm font-semibold text-brand">F</span>
@@ -186,7 +186,7 @@ export function AppLayout() {
                   setQuery('')
                 }
               }}
-              placeholder="Search pages"
+              placeholder="Tìm trang"
               className="w-56 rounded-xl border border-line bg-canvas py-2 pr-3 pl-9 text-sm outline-none focus:border-brand"
             />
             {matches.length > 0 ? (
@@ -218,8 +218,8 @@ export function AppLayout() {
             {notesOpen ? (
               <div className="absolute right-0 mt-2 w-80 rounded-2xl border border-line bg-surface p-2 shadow-xl">
                 <div className="flex items-center justify-between px-2 py-1">
-                  <p className="text-sm font-semibold">Notifications</p>
-                  <button className="text-xs text-brand" onClick={() => navigate('/notifications')}>View all</button>
+                  <p className="text-sm font-semibold">Thông báo</p>
+                  <button className="text-xs text-brand" onClick={() => navigate('/notifications')}>Xem tất cả</button>
                 </div>
                 {notes.slice(0, 4).map((note) => (
                   <button
@@ -252,13 +252,13 @@ export function AppLayout() {
               </div>
               <div className="hidden text-left lg:block">
                 <p className="text-sm font-medium">{user.fullName}</p>
-                <p className="text-xs text-stone-500">{user.role === 'OPERATOR' ? 'UAV Operator' : 'Farm Administrator'}</p>
+                <p className="text-xs text-stone-500">{user.role === 'OPERATOR' ? 'Người vận hành UAV' : 'Quản trị viên trang trại'}</p>
               </div>
             </button>
             {menuOpen ? (
               <div className="absolute right-0 mt-2 w-48 overflow-hidden rounded-xl border border-line bg-surface py-1 text-sm shadow-lg">
                 <button className="block w-full px-3 py-2 text-left hover:bg-stone-50" onClick={() => navigate('/settings')}>
-                  Account settings
+                  Cài đặt tài khoản
                 </button>
                 
                 <button
@@ -269,7 +269,7 @@ export function AppLayout() {
                     navigate('/login', { replace: true })
                   }}
                 >
-                  Log out
+                  Đăng xuất
                 </button>
 
               </div>

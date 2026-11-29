@@ -48,6 +48,13 @@ export type NodeStatus =
   | 'MAINTENANCE'
   | 'LOST'
 
+export const NODE_STATUS_LABELS: Record<NodeStatus, string> = {
+  ACTIVE: 'Đang hoạt động',
+  INACTIVE: 'Ngừng hoạt động',
+  MAINTENANCE: 'Đang bảo trì',
+  LOST: 'Mất liên lạc',
+}
+
 export type ConnectionType =
   | 'HTTP'
   | 'HTTPS'

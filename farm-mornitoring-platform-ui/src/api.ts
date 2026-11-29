@@ -79,7 +79,7 @@ async function listAll<T>(url: string, params?: object): Promise<T[]> {
 
 async function firstFarmId() {
   const farms = await listAll<FarmDto>('/v1/farms')
-  if (!farms.length) throw new Error('Hãy tạo ít nhất một Farm trước.')
+  if (!farms.length) throw new Error('Hãy tạo ít nhất một trang trại trước.')
   return farms[0].farmId
 }
 
@@ -133,6 +133,12 @@ type ThresholdDto = Omit<AlertThreshold, 'sensorType' | 'severity'> & {
   severity: keyof typeof displaySeverity
 }
 
+const alertTypeLabels: Partial<Record<string, string>> = {
+  OUT_OF_RANGE: 'Giá trị đo ngoài ngưỡng',
+  MISSION_FAILED: 'Nhiệm vụ thất bại',
+  COLLECTION_FAILED: 'Thu thập dữ liệu thất bại',
+}
+
 type AlertDto = {
   id: string
   nodeId: string
@@ -148,7 +154,7 @@ export const alertApi = {
     const { data } = await axiosClient.get<{ result: AlertDto[] }>('/v1/alerts')
     return data.result.map((alert) => ({
       id: alert.id,
-      title: alert.alertType,
+      title: alertTypeLabels[alert.alertType] ?? alert.alertType,
       message: alert.message,
       sensorNodeId: alert.nodeId,
       severity: displaySeverity[alert.severity],

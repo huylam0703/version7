@@ -90,7 +90,9 @@ axiosClient.interceptors.response.use(
       originalRequest._retry ||
       originalRequest.url?.includes('/v1/auth/login') ||
       originalRequest.url?.includes('/v1/auth/refresh') ||
-      originalRequest.url?.includes('/v1/auth/logout')
+      originalRequest.url?.includes('/v1/auth/logout') ||
+      originalRequest.url?.includes('/v1/auth/forgot-password') ||
+      originalRequest.url?.includes('/v1/auth/reset-password')
     ) {
       return Promise.reject(error)
     }

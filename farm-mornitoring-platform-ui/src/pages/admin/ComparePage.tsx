@@ -58,7 +58,7 @@ export function ComparePage() {
 
   return (
     <div>
-      <PageHeader title="Data comparison" description="Compare the same sensor type across up to 4 zones." />
+      <PageHeader title="So sánh dữ liệu" description="So sánh dữ liệu của cùng một loại cảm biến giữa tối đa 4 phân khu." />
       <ErrorBox message={error} />
       <div className="mb-4 grid gap-2 md:grid-cols-3">
         <Select value={sensorType} onChange={(e) => setSensorType(e.target.value as SensorType)}>
@@ -68,7 +68,7 @@ export function ComparePage() {
         <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
       </div>
       <Card className="mb-4">
-        <p className="mb-2 text-sm font-medium">Select zones</p>
+        <p className="mb-2 text-sm font-medium">Chọn phân khu</p>
         <div className="flex flex-wrap gap-2">
           {zones.map((z) => (
             <button
@@ -100,7 +100,7 @@ export function ComparePage() {
         {selected.map((id) => {
           const stats = statsFromValues((byZone[id] || []).map((r) => r.value))
           const name = zones.find((z) => z.id === id)?.name || id
-          return <StatCard key={id} label={name} value={`avg ${stats.avg.toFixed(1)}`} hint={`min ${stats.min.toFixed(1)} / max ${stats.max.toFixed(1)}`} />
+          return <StatCard key={id} label={name} value={`Trung bình ${stats.avg.toFixed(1)}`} hint={`Thấp nhất ${stats.min.toFixed(1)} / Cao nhất ${stats.max.toFixed(1)}`} />
         })}
       </div>
     </div>

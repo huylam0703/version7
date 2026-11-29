@@ -1,4 +1,4 @@
-import { MapContainer, Marker, Popup, Polygon, TileLayer, useMap } from 'react-leaflet'
+import { MapContainer, Marker, Popup, Polygon, TileLayer, ZoomControl, useMap } from 'react-leaflet'
 import L from 'leaflet'
 import markerIcon from 'leaflet/dist/images/marker-icon.png'
 import markerShadow from 'leaflet/dist/images/marker-shadow.png'
@@ -50,7 +50,8 @@ export function MapView({
 }) {
   return (
     <div style={{ height }} className="overflow-hidden rounded-2xl border border-line">
-      <MapContainer center={center} zoom={zoom} scrollWheelZoom>
+      <MapContainer center={center} zoom={zoom} scrollWheelZoom zoomControl={false}>
+        <ZoomControl zoomInTitle="Phóng to" zoomOutTitle="Thu nhỏ" />
         <TileLayer attribution="&copy; OpenStreetMap" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
         <FitPoints points={points} />
         {polygons.map((path, index) => (

@@ -20,17 +20,17 @@ export function MissionResultsPage() {
 
   return (
     <div>
-      <PageHeader title="Mission results" description={`Successful: ${ok} · Failed: ${fail}`} />
+      <PageHeader title="Kết quả nhiệm vụ" description={`Thành công: ${ok} · Thất bại: ${fail}`} />
       <ErrorBox message={error} />
       <Card>
-        {items.length === 0 ? <Empty text="No collection results yet." /> : (
-          <Table headers={['Node', 'Result', 'Message', 'Time']}>
+        {items.length === 0 ? <Empty text="Chưa có kết quả thu thập dữ liệu." /> : (
+          <Table headers={['Nút cảm biến', 'Kết quả', 'Thông tin', 'Thời gian']}>
             {items.map((r) => (
               <tr key={r.id}>
                 <td className="px-3 py-2">{r.sensorCode || r.sensorNodeId}</td>
-                <td className="px-3 py-2">{r.success ? <Badge color="green">Success</Badge> : <Badge color="red">Failed</Badge>}</td>
+                <td className="px-3 py-2">{r.success ? <Badge color="green">Thành công</Badge> : <Badge color="red">Thất bại</Badge>}</td>
                 <td className="px-3 py-2">
-                  {r.message || (r.success ? 'Collected successfully' : 'Collection failed')}
+                  {r.message || (r.success ? 'Đã thu thập dữ liệu' : 'Thu thập dữ liệu thất bại')}
                 </td>
                 <td className="px-3 py-2">{formatDate(r.collectedAt)}</td>
               </tr>

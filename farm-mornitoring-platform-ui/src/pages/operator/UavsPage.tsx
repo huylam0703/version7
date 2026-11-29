@@ -27,10 +27,10 @@ const initialForm: Partial<Uav> = {
 }
 
 const statusLabels: Record<UavStatus, string> = {
-  ready: 'Ready',
-  in_mission: 'In mission',
-  maintenance: 'Maintenance',
-  retired: 'Retired',
+  ready: 'Sẵn sàng',
+  in_mission: 'Đang thực hiện nhiệm vụ',
+  maintenance: 'Đang bảo trì',
+  retired: 'Đã ngừng sử dụng',
 }
 
 export function UavsPage() {
@@ -118,18 +118,18 @@ export function UavsPage() {
     setFormError('')
 
     if (!form.name?.trim()) {
-      setFormError('UAV name is required.')
+      setFormError('Vui lòng nhập tên UAV.')
       return
     }
 
     if (!editingId) {
       if (!form.farmId) {
-        setFormError('Please select a farm.')
+        setFormError('Vui lòng chọn trang trại.')
         return
       }
 
       if (!form.code?.trim()) {
-        setFormError('Serial number is required.')
+        setFormError('Vui lòng nhập số sê-ri.')
         return
       }
     }
@@ -142,7 +142,7 @@ export function UavsPage() {
         form.maxFlightMin > 32767
       )
     ) {
-      setFormError('Max flight time must be a positive integer.')
+      setFormError('Thời gian bay tối đa phải là số nguyên dương.')
       return
     }
 
@@ -180,11 +180,11 @@ export function UavsPage() {
   return (
     <div>
       <PageHeader
-        title="UAV management"
-        description="Register UAVs used as collection platforms. This app does not fly the UAV."
+        title="Quản lý UAV"
+        description="Đăng ký UAV dùng để thu thập dữ liệu. Ứng dụng này không điều khiển chuyến bay."
         actions={
           <Button onClick={openCreate}>
-            Add UAV
+            Thêm UAV
           </Button>
         }
       />
@@ -193,11 +193,11 @@ export function UavsPage() {
 
       <Card className="mb-4">
         <Select
-          label="Farm"
+          label="Trang trại"
           value={farmId}
           onChange={e => setFarmId(e.target.value)}
         >
-          <option value="">All farms</option>
+          <option value="">Tất cả trang trại</option>
 
           {farms.map(f => (
             <option key={f.id} value={f.id}>
@@ -210,7 +210,7 @@ export function UavsPage() {
       <Card>
         {loading ? (
           <p className="py-4 text-center">
-            Loading UAVs...
+            Đang tải UAV...
           </p>
         ) : error && items.length === 0 ? (
           <div className="py-4 text-center">
@@ -221,21 +221,21 @@ export function UavsPage() {
                 void load()
               }}
             >
-              Retry
+              Thử lại
             </Button>
           </div>
         ) : items.length === 0 ? (
-          <Empty text="No UAVs found." />
+          <Empty text="Không tìm thấy UAV." />
         ) : (
           <Table
             headers={[
-              'Serial Number',
-              'Name',
-              'Farm',
-              'Model',
-              'Max Flight Time',
-              'Status',
-              'Actions',
+              'Số sê-ri',
+              'Tên',
+              'Trang trại',
+              'Mẫu thiết bị',
+              'Thời gian bay tối đa',
+              'Trạng thái',
+              'Thao tác',
             ]}
           >
             {items.map(u => (
@@ -258,7 +258,7 @@ export function UavsPage() {
 
                 <td className="px-3 py-2">
                   {u.maxFlightMin != null
-                    ? `${u.maxFlightMin} min`
+                    ? `${u.maxFlightMin} phút`
                     : '—'}
                 </td>
 
@@ -273,7 +273,7 @@ export function UavsPage() {
                     className="text-brand"
                     onClick={() => openEdit(u.id)}
                   >
-                    Edit
+                    Chỉnh sửa
                   </button>
                 </td>
               </tr>
@@ -284,7 +284,7 @@ export function UavsPage() {
 
       <Modal
         open={open}
-        title={editingId ? 'Edit UAV' : 'Add UAV'}
+        title={editingId ? 'Chỉnh sửa UAV' : 'Thêm UAV'}
         onClose={() => {
           if (!saving) setOpen(false)
         }}
@@ -293,7 +293,7 @@ export function UavsPage() {
           <ErrorBox message={formError} />
 
           <Select
-            label="Farm"
+            label="Trang trại"
             value={form.farmId || ''}
             disabled={!!editingId}
             onChange={e =>
@@ -304,7 +304,7 @@ export function UavsPage() {
             }
             required
           >
-            <option value="">Select farm</option>
+            <option value="">Chọn trang trại</option>
 
             {farms.map(f => (
               <option key={f.id} value={f.id}>
@@ -314,7 +314,7 @@ export function UavsPage() {
           </Select>
 
           <Input
-            label="Serial Number"
+            label="Số sê-ri"
             value={form.code || ''}
             disabled={!!editingId}
             maxLength={50}
@@ -328,7 +328,7 @@ export function UavsPage() {
           />
 
           <Input
-            label="Name"
+            label="Tên"
             value={form.name || ''}
             maxLength={100}
             onChange={e =>
@@ -341,7 +341,7 @@ export function UavsPage() {
           />
 
           <Input
-            label="Model"
+            label="Mẫu thiết bị"
             value={form.model || ''}
             maxLength={100}
             onChange={e =>
@@ -353,7 +353,7 @@ export function UavsPage() {
           />
 
           <Input
-            label="Max Flight Time (minutes)"
+            label="Thời gian bay tối đa (phút)"
             type="number"
             min={1}
             max={32767}
@@ -372,7 +372,7 @@ export function UavsPage() {
 
           {editingId && (
             <Select
-              label="Status"
+              label="Trạng thái"
               value={form.status || 'ready'}
               onChange={e =>
                 setForm({
@@ -397,11 +397,11 @@ export function UavsPage() {
               disabled={saving}
               onClick={() => setOpen(false)}
             >
-              Cancel
+              Hủy
             </Button>
 
             <Button type="submit" disabled={saving}>
-              {saving ? 'Saving...' : 'Save'}
+              {saving ? 'Đang lưu...' : 'Lưu'}
             </Button>
           </div>
         </form>

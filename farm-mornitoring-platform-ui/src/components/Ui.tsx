@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react'
 import { Lock, LockOpen, TriangleAlert } from 'lucide-react'
 import type { AlertSeverity, MissionStatus, SensorStatus } from '../types'
-import type { SensorNodeDto } from '../types/sensor'
+import { NODE_STATUS_LABELS, type SensorNodeDto } from '../types/sensor'
 export function PageHeader({
   title,
   description,
@@ -151,51 +151,54 @@ export function Badge({
 }
 
 export function sensorStatusBadge(status?: SensorStatus) {
-  if (status === 'online') return <Badge color="green">Online</Badge>
-  if (status === 'maintenance') return <Badge color="yellow">Maintenance</Badge>
-  if (status === 'lost') return <Badge color="red">Lost</Badge>
-  return <Badge color="gray">Offline</Badge>
+  if (status === 'online') return <Badge color="green">Đang kết nối</Badge>
+  if (status === 'maintenance') return <Badge color="yellow">Đang bảo trì</Badge>
+  if (status === 'lost') return <Badge color="red">Mất liên lạc</Badge>
+  return <Badge color="gray">Mất kết nối</Badge>
 }
 
 export function nodeStatusBadge(status: SensorNodeDto['status']) {
   switch (status) {
     case 'ACTIVE':
-      return <Badge color="green">Active</Badge>
+      return <Badge color="green">{NODE_STATUS_LABELS[status]}</Badge>
     case 'INACTIVE':
-      return <Badge color="gray">Inactive</Badge>
+      return <Badge color="gray">{NODE_STATUS_LABELS[status]}</Badge>
     case 'MAINTENANCE':
-      return <Badge color="yellow">Maintenance</Badge>
+      return <Badge color="yellow">{NODE_STATUS_LABELS[status]}</Badge>
     case 'LOST':
-      return <Badge color="red">Lost</Badge>
+      return <Badge color="red">{NODE_STATUS_LABELS[status]}</Badge>
   }
 }
 
 export function alertBadge(severity?: AlertSeverity) {
-  if (severity === 'critical') return <Badge color="red">Critical</Badge>
-  if (severity === 'warning') return <Badge color="orange">Warning</Badge>
-  return <Badge color="yellow">Info</Badge>
+  if (severity === 'critical') return <Badge color="red">Nghiêm trọng</Badge>
+  if (severity === 'warning') return <Badge color="orange">Cảnh báo</Badge>
+  return <Badge color="yellow">Thông tin</Badge>
 }
 
 export function missionBadge(status?: MissionStatus) {
   if (status === 'running' || status === 'inProgress')
-    return <Badge color="blue">Running</Badge>
+    return <Badge color="blue">Đang thực hiện</Badge>
+
+  if (status === 'paused')
+    return <Badge color="yellow">Tạm dừng</Badge>
 
   if (status === 'completed')
-    return <Badge color="green">Completed</Badge>
+    return <Badge color="green">Đã hoàn thành</Badge>
 
   if (status === 'partial')
-    return <Badge color="yellow">Partial</Badge>
+    return <Badge color="yellow">Hoàn thành một phần</Badge>
 
   if (status === 'failed')
-    return <Badge color="red">Failed</Badge>
+    return <Badge color="red">Thất bại</Badge>
 
   if (status === 'cancelled')
-    return <Badge color="gray">Cancelled</Badge>
+    return <Badge color="gray">Đã hủy</Badge>
 
   if (status === 'draft')
-    return <Badge color="gray">Draft</Badge>
+    return <Badge color="gray">Bản nháp</Badge>
 
-  return <Badge color="gray">Planned</Badge>
+  return <Badge color="gray">Đã lên lịch</Badge>
 }
 
 export function Table({ headers, children }: { headers: string[]; children: ReactNode }) {
@@ -249,8 +252,8 @@ export function ConfirmDialog({
   open,
   title,
   message,
-  confirmText = 'Confirm',
-  cancelText = 'Cancel',
+  confirmText = 'Xác nhận',
+  cancelText = 'Hủy',
   tone = 'danger',
   icon,
   loading = false,
@@ -308,7 +311,7 @@ export function ConfirmDialog({
             {cancelText}
           </Button>
           <Button variant={tone} onClick={onConfirm} disabled={loading}>
-            {loading ? 'Processing...' : confirmText}
+            {loading ? 'Đang xử lý...' : confirmText}
           </Button>
         </div>
       </div>

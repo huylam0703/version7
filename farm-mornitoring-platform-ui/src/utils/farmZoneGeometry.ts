@@ -73,11 +73,11 @@ export function boundaryCenter(polygon: Polygon): Coordinates {
 
 export function zoneBoundaryError(zone: Polygon, farm: Polygon, others: { name: string; polygon: Polygon }[]): string {
   if (difference(featureCollection([feature(zone), feature(farm)]))) {
-    return 'The zone must be entirely within the farm boundary.'
+    return 'Phân khu phải nằm hoàn toàn trong ranh giới trang trại.'
   }
 
   const overlap = others.find(({ polygon }) =>
     intersect(featureCollection([feature(zone), feature(polygon)]))
   )
-  return overlap ? `The zone overlaps “${overlap.name}”.` : ''
+  return overlap ? `Phân khu này chồng lấn với “${overlap.name}”.` : ''
 }

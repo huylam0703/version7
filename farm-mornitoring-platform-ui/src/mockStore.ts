@@ -33,46 +33,46 @@ function box(lat: number, lng: number, d = 0.012): [number, number][] {
 const farms: Farm[] = [
   {
     id: 'f1',
-    name: 'Mekong Delta Plot',
-    address: 'Tan Thanh, Long An',
+    name: 'Trang trại đồng bằng sông Cửu Long',
+    address: 'Tân Thạnh, Long An',
     areaHa: 42.5,
     latitude: 10.542,
     longitude: 106.412,
     isActive: true,
-    description: 'Rice and vegetable blocks served by UAV collection routes.',
+    description: 'Các phân khu lúa và rau được thu thập dữ liệu bằng UAV.',
     boundary: box(10.542, 106.412, 0.03),
   },
   {
     id: 'f2',
-    name: 'Can Tho Orchard',
-    address: 'Co Do, Can Tho',
+    name: 'Vườn cây Cần Thơ',
+    address: 'Cờ Đỏ, Cần Thơ',
     areaHa: 28.2,
     latitude: 10.045,
     longitude: 105.712,
     isActive: true,
-    description: 'Fruit orchard with mixed soil-moisture and climate nodes.',
+    description: 'Vườn cây ăn trái có nút cảm biến độ ẩm đất và khí hậu.',
     boundary: box(10.045, 105.712, 0.025),
   },
   {
     id: 'f3',
-    name: 'Lam Dong Highland',
-    address: 'Don Duong, Lam Dong',
+    name: 'Trang trại cao nguyên Lâm Đồng',
+    address: 'Đơn Dương, Lâm Đồng',
     areaHa: 18.6,
     latitude: 11.768,
     longitude: 108.582,
     isActive: false,
-    description: 'Cool-climate vegetable beds. Currently inactive for the season.',
+    description: 'Các luống rau ôn đới hiện đang nghỉ theo mùa.',
     boundary: box(11.768, 108.582, 0.02),
   },
 ]
 
 const zones: Zone[] = [
-  { id: 'z1', farmId: 'f1', name: 'North Rice', cropType: 'Rice', latitude: 10.552, longitude: 106.402, isActive: true, boundary: box(10.552, 106.402, 0.008) },
-  { id: 'z2', farmId: 'f1', name: 'East Vegetables', cropType: 'Leafy greens', latitude: 10.536, longitude: 106.428, isActive: true, boundary: box(10.536, 106.428, 0.008) },
-  { id: 'z3', farmId: 'f2', name: 'Pomelo Block', cropType: 'Pomelo', latitude: 10.052, longitude: 105.702, isActive: true, boundary: box(10.052, 105.702, 0.008) },
-  { id: 'z4', farmId: 'f2', name: 'Mango Block', cropType: 'Mango', latitude: 10.036, longitude: 105.724, isActive: true, boundary: box(10.036, 105.724, 0.008) },
-  { id: 'z5', farmId: 'f3', name: 'Greenhouse A', cropType: 'Tomato', latitude: 11.774, longitude: 108.574, isActive: true, boundary: box(11.774, 108.574, 0.006) },
-  { id: 'z6', farmId: 'f3', name: 'Open Beds', cropType: 'Lettuce', latitude: 11.76, longitude: 108.592, isActive: false, boundary: box(11.76, 108.592, 0.006) },
+  { id: 'z1', farmId: 'f1', name: 'Ruộng lúa phía Bắc', cropType: 'Lúa', latitude: 10.552, longitude: 106.402, isActive: true, boundary: box(10.552, 106.402, 0.008) },
+  { id: 'z2', farmId: 'f1', name: 'Vườn rau phía Đông', cropType: 'Rau ăn lá', latitude: 10.536, longitude: 106.428, isActive: true, boundary: box(10.536, 106.428, 0.008) },
+  { id: 'z3', farmId: 'f2', name: 'Khu trồng bưởi', cropType: 'Bưởi', latitude: 10.052, longitude: 105.702, isActive: true, boundary: box(10.052, 105.702, 0.008) },
+  { id: 'z4', farmId: 'f2', name: 'Khu trồng xoài', cropType: 'Xoài', latitude: 10.036, longitude: 105.724, isActive: true, boundary: box(10.036, 105.724, 0.008) },
+  { id: 'z5', farmId: 'f3', name: 'Nhà kính A', cropType: 'Cà chua', latitude: 11.774, longitude: 108.574, isActive: true, boundary: box(11.774, 108.574, 0.006) },
+  { id: 'z6', farmId: 'f3', name: 'Luống ngoài trời', cropType: 'Xà lách', latitude: 11.76, longitude: 108.592, isActive: false, boundary: box(11.76, 108.592, 0.006) },
 ]
 
 const sensorTypes: SensorType[] = ['soilMoisture', 'airTemperature', 'airHumidity', 'lightIntensity', 'ph', 'waterLevel']
@@ -100,7 +100,7 @@ const nodes: SensorNode[] = zones.flatMap((zone, zoneIndex) =>
     return {
       id: `n${zoneIndex + 1}-${typeIndex + 1}`,
       code: `SN-${zone.id.toUpperCase()}-${typeIndex + 1}`,
-      name: `${zone.name} ${sensorType === 'airTemperature' ? 'Temp' : sensorType === 'soilMoisture' ? 'Soil' : sensorType === 'airHumidity' ? 'Humidity' : sensorType === 'lightIntensity' ? 'Light' : sensorType === 'ph' ? 'pH' : 'Water'}`,
+      name: `${zone.name} ${sensorType === 'airTemperature' ? 'Nhiệt độ' : sensorType === 'soilMoisture' ? 'Độ ẩm đất' : sensorType === 'airHumidity' ? 'Độ ẩm không khí' : sensorType === 'lightIntensity' ? 'Ánh sáng' : sensorType === 'ph' ? 'pH' : 'Mực nước'}`,
       farmId: zone.farmId,
       zoneId: zone.id,
       sensorType,
@@ -132,13 +132,13 @@ const readings: SensorReading[] = nodes.flatMap((node) =>
 )
 
 const alerts: AlertItem[] = [
-  { id: 'a1', title: 'Soil moisture below threshold', message: 'North Rice dropped to 21%.', severity: 'critical', status: 'open', farmName: 'Mekong Delta Plot', zoneName: 'North Rice', createdAt: daysAgo(0, 6) },
-  { id: 'a2', title: 'Node offline', message: 'Pomelo humidity node missed two collection windows.', severity: 'warning', status: 'open', farmName: 'Can Tho Orchard', zoneName: 'Pomelo Block', createdAt: daysAgo(0, 8) },
-  { id: 'a3', title: 'High air temperature', message: 'East Vegetables peaked at 36.2°C.', severity: 'warning', status: 'acknowledged', farmName: 'Mekong Delta Plot', zoneName: 'East Vegetables', createdAt: daysAgo(1, 13) },
-  { id: 'a4', title: 'Battery low', message: 'Greenhouse light node at 12%.', severity: 'info', status: 'open', farmName: 'Lam Dong Highland', zoneName: 'Greenhouse A', createdAt: daysAgo(1, 10) },
-  { id: 'a5', title: 'pH drift', message: 'Mango block pH moved outside 5.8–7.0.', severity: 'critical', status: 'acknowledged', farmName: 'Can Tho Orchard', zoneName: 'Mango Block', createdAt: daysAgo(2, 9) },
-  { id: 'a6', title: 'Water level recovered', message: 'Canal sensor returned to the normal band.', severity: 'info', status: 'closed', farmName: 'Mekong Delta Plot', zoneName: 'North Rice', createdAt: daysAgo(3, 15) },
-  { id: 'a7', title: 'Collection gap', message: 'East Vegetables missed yesterday’s pass.', severity: 'warning', status: 'closed', farmName: 'Mekong Delta Plot', zoneName: 'East Vegetables', createdAt: daysAgo(4, 11) },
+  { id: 'a1', title: 'Độ ẩm đất dưới ngưỡng', message: 'Độ ẩm đất ở ruộng lúa phía Bắc giảm xuống 21%.', severity: 'critical', status: 'open', farmName: 'Trang trại đồng bằng sông Cửu Long', zoneName: 'Ruộng lúa phía Bắc', createdAt: daysAgo(0, 6) },
+  { id: 'a2', title: 'Nút cảm biến mất kết nối', message: 'Nút đo độ ẩm ở khu trồng bưởi đã bỏ lỡ hai đợt thu thập dữ liệu.', severity: 'warning', status: 'open', farmName: 'Vườn cây Cần Thơ', zoneName: 'Khu trồng bưởi', createdAt: daysAgo(0, 8) },
+  { id: 'a3', title: 'Nhiệt độ không khí cao', message: 'Nhiệt độ ở vườn rau phía Đông đạt mức cao nhất là 36,2 °C.', severity: 'warning', status: 'acknowledged', farmName: 'Trang trại đồng bằng sông Cửu Long', zoneName: 'Vườn rau phía Đông', createdAt: daysAgo(1, 13) },
+  { id: 'a4', title: 'Pin yếu', message: 'Nút đo ánh sáng trong nhà kính còn 12% pin.', severity: 'info', status: 'open', farmName: 'Trang trại cao nguyên Lâm Đồng', zoneName: 'Nhà kính A', createdAt: daysAgo(1, 10) },
+  { id: 'a5', title: 'Độ pH ngoài ngưỡng', message: 'Độ pH ở khu trồng xoài đã vượt ra ngoài khoảng 5,8–7,0.', severity: 'critical', status: 'acknowledged', farmName: 'Vườn cây Cần Thơ', zoneName: 'Khu trồng xoài', createdAt: daysAgo(2, 9) },
+  { id: 'a6', title: 'Mực nước trở lại bình thường', message: 'Chỉ số của cảm biến ở kênh đã trở lại mức bình thường.', severity: 'info', status: 'closed', farmName: 'Trang trại đồng bằng sông Cửu Long', zoneName: 'Ruộng lúa phía Bắc', createdAt: daysAgo(3, 15) },
+  { id: 'a7', title: 'Gián đoạn thu thập dữ liệu', message: 'Vườn rau phía Đông bị bỏ qua trong lượt thu thập hôm qua.', severity: 'warning', status: 'closed', farmName: 'Trang trại đồng bằng sông Cửu Long', zoneName: 'Vườn rau phía Đông', createdAt: daysAgo(4, 11) },
 ]
 
 const thresholds: AlertThreshold[] = [
@@ -149,11 +149,11 @@ const thresholds: AlertThreshold[] = [
 ]
 
 const notifications: NotificationItem[] = [
-  { id: 'nt1', title: 'Critical soil alert', message: 'North Rice moisture is below the configured minimum.', isRead: false, createdAt: daysAgo(0, 6) },
-  { id: 'nt2', title: 'Mission in progress', message: 'Morning Mekong sweep is collecting waypoint 4 of 6.', isRead: false, createdAt: daysAgo(0, 7) },
-  { id: 'nt3', title: 'Gateway linked', message: 'GW-02 is now associated with Falcon 2.', isRead: true, createdAt: daysAgo(1, 9) },
-  { id: 'nt4', title: 'Node marked lost', message: 'Open Beds water node has not reported for 48 hours.', isRead: false, createdAt: daysAgo(2, 18) },
-  { id: 'nt5', title: 'Mission completed', message: 'Can Tho afternoon pass stored 18 readings.', isRead: true, createdAt: daysAgo(1, 16) },
+  { id: 'nt1', title: 'Cảnh báo nghiêm trọng về độ ẩm đất', message: 'Độ ẩm đất ở ruộng lúa phía Bắc thấp hơn ngưỡng đã thiết lập.', isRead: false, createdAt: daysAgo(0, 6) },
+  { id: 'nt2', title: 'Đang thực hiện nhiệm vụ', message: 'Nhiệm vụ buổi sáng ở đồng bằng sông Cửu Long đang thu thập dữ liệu tại điểm bay thứ 4 trong 6 điểm.', isRead: false, createdAt: daysAgo(0, 7) },
+  { id: 'nt3', title: 'Đã liên kết bộ thu', message: 'Bộ thu GW-02 đã được liên kết với Falcon 2.', isRead: true, createdAt: daysAgo(1, 9) },
+  { id: 'nt4', title: 'Nút cảm biến mất liên lạc', message: 'Nút đo mực nước ở luống ngoài trời đã không gửi dữ liệu trong 48 giờ.', isRead: false, createdAt: daysAgo(2, 18) },
+  { id: 'nt5', title: 'Đã hoàn thành nhiệm vụ', message: 'Nhiệm vụ buổi chiều tại Cần Thơ đã lưu 18 giá trị đo.', isRead: true, createdAt: daysAgo(1, 16) },
 ]
 
 const users: User[] = [
@@ -171,22 +171,22 @@ const uavs: Uav[] = [
 ]
 
 const gateways: Gateway[] = [
-  { id: 'g1', code: 'GW-01', name: 'Mekong Gateway A', uavId: 'v1', status: 'online' },
-  { id: 'g2', code: 'GW-02', name: 'Mekong Gateway B', uavId: 'v2', status: 'online' },
-  { id: 'g3', code: 'GW-03', name: 'Orchard Gateway', uavId: 'v3', status: 'standby' },
-  { id: 'g4', code: 'GW-04', name: 'Highland Gateway', status: 'offline' },
+  { id: 'g1', code: 'GW-01', name: 'Bộ thu A ở đồng bằng sông Cửu Long', uavId: 'v1', status: 'online' },
+  { id: 'g2', code: 'GW-02', name: 'Bộ thu B ở đồng bằng sông Cửu Long', uavId: 'v2', status: 'online' },
+  { id: 'g3', code: 'GW-03', name: 'Bộ thu ở vườn cây', uavId: 'v3', status: 'standby' },
+  { id: 'g4', code: 'GW-04', name: 'Bộ thu ở cao nguyên', status: 'offline' },
 ]
 
 const missions: Mission[] = [
   {
     id: 'm1',
-    name: 'Morning Mekong sweep',
+    name: 'Thu thập buổi sáng ở đồng bằng sông Cửu Long',
     farmId: 'f1',
     uavId: 'v2',
     gatewayId: 'g2',
     status: 'inProgress',
     scheduledAt: daysAgo(0, 6),
-    notes: 'Wind is light. Operator is watching collection only.',
+    notes: 'Gió nhẹ. Người vận hành đang theo dõi quá trình thu thập dữ liệu.',
     waypointProgress: 67,
     collectionProgress: 58,
     batteryPercent: 64,
@@ -201,13 +201,13 @@ const missions: Mission[] = [
   },
   {
     id: 'm2',
-    name: 'Can Tho afternoon pass',
+    name: 'Thu thập buổi chiều tại Cần Thơ',
     farmId: 'f2',
     uavId: 'v1',
     gatewayId: 'g1',
     status: 'completed',
     scheduledAt: daysAgo(1, 14),
-    notes: 'All planned nodes answered.',
+    notes: 'Tất cả nút cảm biến trong kế hoạch đã phản hồi.',
     waypointProgress: 100,
     collectionProgress: 100,
     batteryPercent: 41,
@@ -215,26 +215,26 @@ const missions: Mission[] = [
   },
   {
     id: 'm3',
-    name: 'Highland spot check',
+    name: 'Kiểm tra tại cao nguyên',
     farmId: 'f3',
     uavId: 'v4',
     gatewayId: 'g4',
     status: 'planned',
     scheduledAt: daysAgo(-1, 8),
-    notes: 'Waiting for gateway to come online.',
+    notes: 'Đang chờ bộ thu kết nối.',
     waypointProgress: 0,
     collectionProgress: 0,
     sensorNodeIds: ['n5-1'],
   },
   {
     id: 'm4',
-    name: 'East bed retry',
+    name: 'Thu thập lại ở luống phía Đông',
     farmId: 'f1',
     uavId: 'v1',
     gatewayId: 'g1',
     status: 'failed',
     scheduledAt: daysAgo(2, 9),
-    notes: 'Gateway lost the node halfway through the route.',
+    notes: 'Bộ thu mất kết nối với nút cảm biến giữa lộ trình.',
     waypointProgress: 40,
     collectionProgress: 25,
     batteryPercent: 72,
@@ -242,13 +242,13 @@ const missions: Mission[] = [
   },
   {
     id: 'm5',
-    name: 'Pomelo moisture loop',
+    name: 'Đo độ ẩm ở khu trồng bưởi',
     farmId: 'f2',
     uavId: 'v3',
     gatewayId: 'g3',
     status: 'paused',
     scheduledAt: daysAgo(0, 11),
-    notes: 'Paused while the UAV is in maintenance. No flight control from this screen.',
+    notes: 'Nhiệm vụ tạm dừng trong khi UAV đang được bảo trì. Màn hình này không điều khiển chuyến bay.',
     waypointProgress: 20,
     collectionProgress: 15,
     sensorNodeIds: ['n3-1'],
@@ -256,13 +256,13 @@ const missions: Mission[] = [
 ]
 
 const results: MissionResult[] = [
-  { id: 'r1', missionId: 'm2', sensorNodeId: 'n3-1', sensorCode: 'SN-Z3-1', success: true, message: 'Reading stored', collectedAt: daysAgo(1, 14) },
-  { id: 'r2', missionId: 'm2', sensorNodeId: 'n3-2', sensorCode: 'SN-Z3-2', success: true, message: 'Reading stored', collectedAt: daysAgo(1, 14) },
-  { id: 'r3', missionId: 'm2', sensorNodeId: 'n4-1', sensorCode: 'SN-Z4-1', success: false, message: 'Timeout waiting for node', collectedAt: daysAgo(1, 15) },
-  { id: 'r4', missionId: 'm1', sensorNodeId: 'n1-1', sensorCode: 'SN-Z1-1', success: true, message: 'Partial sweep stored', collectedAt: daysAgo(0, 7) },
-  { id: 'r5', missionId: 'm1', sensorNodeId: 'n1-2', sensorCode: 'SN-Z1-2', success: true, message: 'Partial sweep stored', collectedAt: daysAgo(0, 7) },
-  { id: 'r6', missionId: 'm4', sensorNodeId: 'n2-1', sensorCode: 'SN-Z2-1', success: false, message: 'Link dropped', collectedAt: daysAgo(2, 9) },
-  { id: 'r7', missionId: 'm5', sensorNodeId: 'n3-1', sensorCode: 'SN-Z3-1', success: false, message: 'Paused before collection', collectedAt: daysAgo(0, 11) },
+  { id: 'r1', missionId: 'm2', sensorNodeId: 'n3-1', sensorCode: 'SN-Z3-1', success: true, message: 'Đã lưu giá trị đo', collectedAt: daysAgo(1, 14) },
+  { id: 'r2', missionId: 'm2', sensorNodeId: 'n3-2', sensorCode: 'SN-Z3-2', success: true, message: 'Đã lưu giá trị đo', collectedAt: daysAgo(1, 14) },
+  { id: 'r3', missionId: 'm2', sensorNodeId: 'n4-1', sensorCode: 'SN-Z4-1', success: false, message: 'Hết thời gian chờ nút cảm biến phản hồi', collectedAt: daysAgo(1, 15) },
+  { id: 'r4', missionId: 'm1', sensorNodeId: 'n1-1', sensorCode: 'SN-Z1-1', success: true, message: 'Đã lưu một phần dữ liệu thu thập', collectedAt: daysAgo(0, 7) },
+  { id: 'r5', missionId: 'm1', sensorNodeId: 'n1-2', sensorCode: 'SN-Z1-2', success: true, message: 'Đã lưu một phần dữ liệu thu thập', collectedAt: daysAgo(0, 7) },
+  { id: 'r6', missionId: 'm4', sensorNodeId: 'n2-1', sensorCode: 'SN-Z2-1', success: false, message: 'Mất kết nối', collectedAt: daysAgo(2, 9) },
+  { id: 'r7', missionId: 'm5', sensorNodeId: 'n3-1', sensorCode: 'SN-Z3-1', success: false, message: 'Tạm dừng trước khi thu thập dữ liệu', collectedAt: daysAgo(0, 11) },
 ]
 
 let seq = 100
@@ -319,7 +319,7 @@ export const mockApi = {
     create: (body: Partial<Farm>) => {
       const farm: Farm = {
         id: nextId('f'),
-        name: body.name || 'Untitled farm',
+        name: body.name || 'Trang trại chưa đặt tên',
         address: body.address,
         areaHa: body.areaHa,
         latitude: body.latitude,
@@ -350,7 +350,7 @@ export const mockApi = {
       const zone: Zone = {
         id: nextId('z'),
         farmId: body.farmId || farms[0].id,
-        name: body.name || 'Untitled zone',
+        name: body.name || 'Phân khu chưa đặt tên',
         cropType: body.cropType,
         latitude: body.latitude,
         longitude: body.longitude,
@@ -385,7 +385,7 @@ export const mockApi = {
       const node: SensorNode = {
         id: nextId('n'),
         code: body.code || `SN-${seq}`,
-        name: body.name || 'New node',
+        name: body.name || 'Nút cảm biến mới',
         farmId: body.farmId || zones.find((zone) => zone.id === body.zoneId)?.farmId,
         zoneId: body.zoneId,
         sensorType,
@@ -503,7 +503,7 @@ export const mockApi = {
       const uav: Uav = {
         id: nextId('v'),
         code: body.code || `UAV-${seq}`,
-        name: body.name || 'New UAV',
+        name: body.name || 'UAV mới',
         model: body.model,
         status: body.status || 'ready',
         batteryPercent: 100,
@@ -523,7 +523,7 @@ export const mockApi = {
       const gateway: Gateway = {
         id: nextId('g'),
         code: body.code || `GW-${seq}`,
-        name: body.name || 'New gateway',
+        name: body.name || 'Bộ thu mới',
         uavId: body.uavId || undefined,
         status: body.status || 'standby',
       }
@@ -542,7 +542,7 @@ export const mockApi = {
     create: (body: Partial<Mission>) => {
       const mission: Mission = {
         id: nextId('m'),
-        name: body.name || 'New mission',
+        name: body.name || 'Nhiệm vụ mới',
         farmId: body.farmId,
         uavId: body.uavId,
         gatewayId: body.gatewayId,
@@ -599,10 +599,10 @@ export const mockApi = {
         syncStatus: 'Synced 2 min ago',
         temperatureSeries: points,
         statusDistribution: [
-          { name: 'Online', value: count('online') },
-          { name: 'Offline', value: count('offline') },
-          { name: 'Maintenance', value: count('maintenance') },
-          { name: 'Lost', value: count('lost') },
+          { name: 'Đang kết nối', value: count('online') },
+          { name: 'Mất kết nối', value: count('offline') },
+          { name: 'Đang bảo trì', value: count('maintenance') },
+          { name: 'Mất liên lạc', value: count('lost') },
         ],
       })
     },

@@ -42,30 +42,30 @@ export function SensorMonitorPage() {
       popup: (
         <div className="text-sm">
           <p className="font-medium">{n.name} ({n.code})</p>
-          <p>Status: {n.status}</p>
-          <p>Last seen: {formatDate(n.lastSeenAt)}</p>
-          <p>Reading: {formatNumber(n.lastValue)} {n.unit}</p>
-          <p>Battery: {n.batteryPercent ?? '—'}%</p>
-          <p>Zone: {n.zoneName || '—'}</p>
+          <p>Trạng thái: {sensorStatusBadge(n.status)}</p>
+          <p>Lần cuối kết nối: {formatDate(n.lastSeenAt)}</p>
+          <p>Giá trị đo: {formatNumber(n.lastValue)} {n.unit}</p>
+          <p>Pin: {n.batteryPercent ?? '—'}%</p>
+          <p>Phân khu: {n.zoneName || '—'}</p>
         </div>
       ),
     }))
 
   return (
     <div>
-      <PageHeader title="Sensor monitoring" description="Farm map with live sensor node status." />
+      <PageHeader title="Giám sát cảm biến" description="Xem trạng thái kết nối của các nút cảm biến trên bản đồ trang trại." />
       <ErrorBox message={error} />
       <div className="mb-4 grid gap-2 sm:grid-cols-3">
         <Select value={farmId} onChange={(e) => { setFarmId(e.target.value); setZoneId('') }}>
-          <option value="">All farms</option>
+          <option value="">Tất cả trang trại</option>
           {farms.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
         </Select>
         <Select value={zoneId} onChange={(e) => setZoneId(e.target.value)}>
-          <option value="">All zones</option>
+          <option value="">Tất cả phân khu</option>
           {zones.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}
         </Select>
         <Select value={type} onChange={(e) => setType(e.target.value as SensorType | '')}>
-          <option value="">All sensor types</option>
+          <option value="">Tất cả loại cảm biến</option>
           {Object.entries(SENSOR_TYPE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </Select>
       </div>
@@ -79,7 +79,7 @@ export function SensorMonitorPage() {
             </div>
             <p className="text-sm text-gray-500">{SENSOR_TYPE_LABEL[n.sensorType]}</p>
             <p className="mt-2 text-2xl font-semibold">{formatNumber(n.lastValue)} <span className="text-sm text-gray-500">{n.unit}</span></p>
-            <p className="text-xs text-gray-400">Last seen {formatDate(n.lastSeenAt)}</p>
+            <p className="text-xs text-gray-400">Lần cuối kết nối {formatDate(n.lastSeenAt)}</p>
           </Card>
         ))}
       </div>

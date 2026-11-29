@@ -31,18 +31,18 @@ export function MissionsPage() {
   return (
     <div>
       <PageHeader
-        title="Mission management"
-        description="Plan and follow collection missions. The platform does not control flight."
-        actions={<Link to="/missions/new"><Button>Create mission</Button></Link>}
+        title="Quản lý nhiệm vụ"
+        description="Lập kế hoạch và theo dõi các nhiệm vụ thu thập dữ liệu. Nền tảng này không điều khiển chuyến bay."
+        actions={<Link to="/missions/new"><Button>Tạo nhiệm vụ</Button></Link>}
       />
       <ErrorBox message={error} />
       <Card>
         {loading ? (
-          <p className="p-4 text-gray-500">Loading missions...</p>
+          <p className="p-4 text-gray-500">Đang tải nhiệm vụ...</p>
         ) : items.length === 0 ? (
-          <Empty text="No missions found." />
+          <Empty text="Không tìm thấy nhiệm vụ." />
         ) : (
-          <Table headers={['Name', 'Farm', 'UAV', 'Status', 'When', 'Actions']}>
+          <Table headers={['Tên', 'Trang trại', 'UAV', 'Trạng thái', 'Thời gian', 'Thao tác']}>
             {items.map((m) => (
               <tr key={m.id}>
                 <td className="px-3 py-2">{m.name}</td>
@@ -52,15 +52,15 @@ export function MissionsPage() {
                 <td className="px-3 py-2">{formatDate(m.scheduledAt)}</td>
                 <td className="px-3 py-2 space-x-3">
                   <Link className="text-brand" to={`/missions/${m.id}`}>
-                    Monitor
+                    Theo dõi
                   </Link>
 
                   <Link className="text-brand" to={`/missions/${m.id}/edit`}>
-                    Edit
+                    Chỉnh sửa
                   </Link>
 
                   <Link className="text-brand" to={`/missions/${m.id}/results`}>
-                    Results
+                    Kết quả
                   </Link>
                 </td>
               </tr>

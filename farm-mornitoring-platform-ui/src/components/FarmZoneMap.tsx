@@ -4,10 +4,38 @@ import markerIcon from 'leaflet/dist/images/marker-icon.png'
 import markerShadow from 'leaflet/dist/images/marker-shadow.png'
 import 'leaflet-draw'
 import 'leaflet-draw/dist/leaflet.draw.css'
-import { LayersControl, MapContainer, Marker, Polygon, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet'
+import { LayersControl, MapContainer, Marker, Polygon, Popup, TileLayer, ZoomControl, useMap, useMapEvents } from 'react-leaflet'
 import type { Polygon as GeoPolygon } from 'geojson'
 import { defaultFarmMapCenter, leafletRings, readBoundary, type Coordinates } from '../utils/farmZoneGeometry'
 import { Button } from './Ui'
+
+const { draw, edit } = L.drawLocal
+draw.toolbar.buttons.polygon = 'Vẽ ranh giới'
+draw.toolbar.actions = { title: 'Hủy vẽ', text: 'Hủy' }
+draw.toolbar.finish = { title: 'Hoàn tất vẽ', text: 'Hoàn tất' }
+draw.toolbar.undo = { title: 'Xóa điểm vừa vẽ', text: 'Xóa điểm cuối' }
+draw.handlers.polygon.tooltip = {
+  start: 'Nhấp để bắt đầu vẽ ranh giới.',
+  cont: 'Nhấp để vẽ điểm tiếp theo.',
+  end: 'Nhấp vào điểm đầu tiên để khép kín ranh giới.',
+}
+draw.handlers.polyline.error = '<strong>Lỗi:</strong> Các cạnh ranh giới không được giao nhau!'
+edit.toolbar.buttons = {
+  edit: 'Chỉnh sửa ranh giới',
+  editDisabled: 'Chưa có ranh giới để chỉnh sửa',
+  remove: 'Xóa ranh giới',
+  removeDisabled: 'Chưa có ranh giới để xóa',
+}
+edit.toolbar.actions = {
+  save: { title: 'Lưu thay đổi', text: 'Lưu' },
+  cancel: { title: 'Hủy thay đổi', text: 'Hủy' },
+  clearAll: { title: 'Xóa tất cả ranh giới', text: 'Xóa tất cả' },
+}
+edit.handlers.edit.tooltip = {
+  text: 'Kéo các điểm để chỉnh sửa ranh giới.',
+  subtext: 'Nhấp Hủy để bỏ các thay đổi.',
+}
+edit.handlers.remove.tooltip = { text: 'Nhấp vào ranh giới để xóa.' }
 
 const pin = L.icon({ iconUrl: markerIcon, shadowUrl: markerShadow, iconSize: [25, 41], iconAnchor: [12, 41] })
 const nodeLocationPin = L.divIcon({
@@ -33,9 +61,9 @@ function BaseLayers({ onSatelliteError }: { onSatelliteError: (failed: boolean) 
   const streetLayer = useRef<L.TileLayer>(null)
   return (
     <LayersControl position="topright">
-      <LayersControl.BaseLayer name="Satellite" checked>
+      <LayersControl.BaseLayer name="Ảnh vệ tinh" checked>
         <TileLayer
-          attribution="Imagery &copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community"
+          attribution="Ảnh vệ tinh &copy; Esri, Maxar, Earthstar Geographics và cộng đồng người dùng GIS"
           url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
           maxNativeZoom={19}
           maxZoom={22}
@@ -50,10 +78,10 @@ function BaseLayers({ onSatelliteError }: { onSatelliteError: (failed: boolean) 
           }}
         />
       </LayersControl.BaseLayer>
-      <LayersControl.BaseLayer name="Street map">
+      <LayersControl.BaseLayer name="Bản đồ đường phố">
         <TileLayer
           ref={streetLayer}
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+          attribution='&copy; Những người đóng góp cho <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           maxNativeZoom={19}
           maxZoom={22}
@@ -218,7 +246,8 @@ export function FarmZoneMap({
         </div>
       )}
       <div className="relative isolate overflow-hidden rounded-2xl border border-line" style={{ height }}>
-        <MapContainer center={center} zoom={center === defaultFarmMapCenter ? 12 : 16} maxZoom={22} zoomAnimation={false}>
+        <MapContainer center={center} zoom={center === defaultFarmMapCenter ? 12 : 16} maxZoom={22} zoomAnimation={false} zoomControl={false}>
+          <ZoomControl zoomInTitle="Phóng to" zoomOutTitle="Thu nhỏ" />
           <BaseLayers onSatelliteError={setSatelliteError} />
           <Viewport fit={fit?.length ? JSON.stringify(fit) : undefined} destination={destination} invalidate={!!(editor || pickLocation)} />
           <DrawingTools editor={editor} onDrawing={onDrawing} onPoint={picking ? point => {
@@ -243,12 +272,12 @@ export function FarmZoneMap({
       </div>
       {(farm || zones.length > 0 || editor) && (
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
-          {farm && <span><span className="text-amber-600" aria-hidden="true">■ </span>Farm boundary</span>}
-          {zones.length > 0 && <span><span className="text-sky-600" aria-hidden="true">■ </span>Existing zones</span>}
-          {editor && <span><span className="text-emerald-600" aria-hidden="true">■ </span>Boundary being edited</span>}
+          {farm && <span><span className="text-amber-600" aria-hidden="true">■ </span>Ranh giới trang trại</span>}
+          {zones.length > 0 && <span><span className="text-sky-600" aria-hidden="true">■ </span>Phân khu hiện có</span>}
+          {editor && <span><span className="text-emerald-600" aria-hidden="true">■ </span>Ranh giới đang chỉnh sửa</span>}
         </p>
       )}
-      {satelliteError && <p role="status" className="text-sm text-amber-800">Satellite imagery could not load. The street map is shown instead.</p>}
+      {satelliteError && <p role="status" className="text-sm text-amber-800">Không tải được ảnh vệ tinh. Bản đồ đường phố đang được hiển thị.</p>}
     </div>
   )
 }

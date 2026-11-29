@@ -295,7 +295,7 @@ export function NodesPage() {
     setFormError('')
 
     if (!form.name?.trim() || !form.zoneId) {
-      setFormError('Please enter name and select a zone.')
+      setFormError('Vui lòng nhập tên và chọn phân khu.')
       return
     }
 
@@ -345,7 +345,7 @@ export function NodesPage() {
         const channels = form.channels ?? []
 
         if (!form.deviceUid?.trim()) {
-          setFormError('Device UID is required.')
+          setFormError('Vui lòng nhập mã định danh thiết bị.')
           return
         }
 
@@ -365,7 +365,7 @@ export function NodesPage() {
           channels.some(c => !c.typeId)
         ) {
           setFormError(
-            'Please configure at least one sensor channel.'
+            'Vui lòng cấu hình ít nhất một kênh cảm biến.'
           )
           return
         }
@@ -374,7 +374,7 @@ export function NodesPage() {
           new Set(channels.map(c => c.channelNo)).size
           !== channels.length
         ) {
-          setFormError('Channel numbers must be unique.')
+          setFormError('Số kênh cảm biến không được trùng nhau.')
           return
         }
 
@@ -409,11 +409,11 @@ export function NodesPage() {
   return (
     <div>
       <PageHeader
-        title="Sensor node management"
-        description="Register nodes and assign them to farm zones."
+        title="Quản lý nút cảm biến"
+        description="Đăng ký nút cảm biến và gán vào các phân khu của trang trại."
         actions={
           <Button onClick={openCreate}>
-            Register node
+            Đăng ký nút cảm biến
           </Button>
         }
       />
@@ -423,14 +423,14 @@ export function NodesPage() {
       <Card className="mb-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Select
-            label="Farm"
+            label="Trang trại"
             value={farmId}
             onChange={e => {
               setFarmId(e.target.value)
               setZoneId('')
             }}
           >
-            <option value="">All farms</option>
+            <option value="">Tất cả trang trại</option>
 
             {farms.map(f => (
               <option key={f.id} value={f.id}>
@@ -440,11 +440,11 @@ export function NodesPage() {
           </Select>
 
           <Select
-            label="Zone"
+            label="Phân khu"
             value={zoneId}
             onChange={e => setZoneId(e.target.value)}
           >
-            <option value="">All zones</option>
+            <option value="">Tất cả phân khu</option>
 
             {filterZones.map(z => (
               <option key={z.id} value={z.id}>
@@ -475,7 +475,7 @@ export function NodesPage() {
         </div>
         {loading ? (
           <p className="py-4 text-center">
-            Loading nodes...
+            Đang tải nút cảm biến...
           </p>
         ) : error && nodes.length === 0 ? (
           <div className="py-4 text-center">
@@ -486,22 +486,22 @@ export function NodesPage() {
                 void load()
               }}
             >
-              Retry
+              Thử lại
             </Button>
           </div>
         ) : nodes.length === 0 ? (
-          <Empty text="No sensor nodes found." />
+          <Empty text="Không tìm thấy nút cảm biến." />
         ) : (
           <Table
             headers={[
-              'Device UID',
-              'Name',
-              'Farm',
-              'Zone',
-              'Sensor Channels',
-              'Firmware',
-              'Status',
-              'Actions',
+              'Mã định danh thiết bị',
+              'Tên',
+              'Trang trại',
+              'Phân khu',
+              'Kênh cảm biến',
+              'Phần mềm thiết bị',
+              'Trạng thái',
+              'Thao tác',
             ]}
           >
             {nodes.map(n => (
@@ -549,7 +549,7 @@ export function NodesPage() {
                     className="text-brand"
                     onClick={() => openEdit(n.nodeId)}
                   >
-                    Edit
+                    Chỉnh sửa
                   </button>
                 </td>
               </tr>
@@ -560,7 +560,7 @@ export function NodesPage() {
 
       <Modal
         open={open}
-        title={editingId ? 'Edit node' : 'Register node'}
+        title={editingId ? 'Chỉnh sửa nút cảm biến' : 'Đăng ký nút cảm biến'}
         onClose={() => {
           if (!saving) setOpen(false)
         }}
@@ -590,7 +590,7 @@ export function NodesPage() {
           <div className="space-y-3 lg:order-1">
 
           <Input
-            label="Device UID"
+            label="Mã định danh thiết bị"
             value={form.deviceUid || ''}
             maxLength={50}
             disabled={!!editingId}
@@ -604,7 +604,7 @@ export function NodesPage() {
           />
 
           <Input
-            label="Name"
+            label="Tên"
             value={form.name || ''}
             maxLength={100}
             onChange={e =>
@@ -617,7 +617,7 @@ export function NodesPage() {
           />
 
           <Select
-            label="Farm"
+            label="Trang trại"
             value={formFarmId}
             onChange={e => {
               const selectedFarmId = e.target.value
@@ -632,7 +632,7 @@ export function NodesPage() {
             }}
             required
           >
-            <option value="">Select farm</option>
+            <option value="">Chọn trang trại</option>
 
             {farms.map(f => (
               <option key={f.id} value={f.id}>
@@ -642,7 +642,7 @@ export function NodesPage() {
           </Select>
 
           <Select
-            label="Zone"
+            label="Phân khu"
             value={form.zoneId || ''}
             disabled={!formFarmId}
             onChange={e =>
@@ -655,7 +655,7 @@ export function NodesPage() {
             }
             required
           >
-            <option value="">Select zone</option>
+            <option value="">Chọn phân khu</option>
 
             {formZones.map(z => (
               <option key={z.id} value={z.id}>
@@ -666,7 +666,7 @@ export function NodesPage() {
 
           <div className="grid grid-cols-2 gap-2">
             <Input
-              label="Latitude"
+              label="Vĩ độ"
               type="number"
               step="any"
               min={-90}
@@ -683,7 +683,7 @@ export function NodesPage() {
             />
 
             <Input
-              label="Longitude"
+              label="Kinh độ"
               type="number"
               step="any"
               min={-180}
@@ -701,7 +701,7 @@ export function NodesPage() {
           </div>
 
           <Input
-            label="Firmware version"
+            label="Phiên bản phần mềm thiết bị"
             value={form.firmwareVer || ''}
             maxLength={20}
             onChange={e =>
@@ -733,7 +733,7 @@ export function NodesPage() {
 
           {editingId && (
             <Select
-              label="Status"
+              label="Trạng thái"
               value={form.status || 'ACTIVE'}
               onChange={e =>
                 setForm({
@@ -742,17 +742,17 @@ export function NodesPage() {
                 })
               }
             >
-              <option value="ACTIVE">Active</option>
-              <option value="INACTIVE">Inactive</option>
-              <option value="MAINTENANCE">Maintenance</option>
-              <option value="LOST">Lost</option>
+              <option value="ACTIVE">Đang hoạt động</option>
+              <option value="INACTIVE">Ngừng hoạt động</option>
+              <option value="MAINTENANCE">Đang bảo trì</option>
+              <option value="LOST">Mất liên lạc</option>
             </Select>
           )}
 
           {!editingId && (
             <div>
               <Input
-                label="Authentication key"
+                label="Khóa xác thực"
                 value={form.authKey || ''}
                 minLength={16}
                 maxLength={72}
@@ -775,7 +775,7 @@ export function NodesPage() {
                   })
                 }
               >
-                Generate new key
+                Tạo khóa mới
               </button>
             </div>
           )}
@@ -783,7 +783,7 @@ export function NodesPage() {
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <span className="font-medium">
-                Sensor channels
+                Kênh cảm biến
               </span>
 
               {!editingId && (
@@ -791,7 +791,7 @@ export function NodesPage() {
                   variant="outline"
                   onClick={addChannel}
                 >
-                  Add channel
+                  Thêm kênh
                 </Button>
               )}
             </div>
@@ -812,13 +812,13 @@ export function NodesPage() {
                       className="text-sm text-red-600"
                       onClick={() => removeChannel(index)}
                     >
-                      Remove
+                      Xóa
                     </button>
                   )}
                 </div>
 
                 <Select
-                  label="Sensor type"
+                  label="Loại cảm biến"
                   value={channel.typeId}
                   disabled={!!editingId}
                   onChange={e =>
@@ -828,7 +828,7 @@ export function NodesPage() {
                   }
                   required
                 >
-                  <option value="">Select sensor type</option>
+                  <option value="">Chọn loại cảm biến</option>
 
                   {sensorTypes.map(type => (
                     <option
@@ -842,7 +842,7 @@ export function NodesPage() {
 
                 <div className="grid grid-cols-2 gap-2">
                   <Input
-                    label="Channel number"
+                    label="Số kênh"
                     type="number"
                     min={0}
                     max={255}
@@ -857,7 +857,7 @@ export function NodesPage() {
                   />
 
                   <Input
-                    label="Calibration offset"
+                    label="Độ lệch hiệu chuẩn"
                     type="number"
                     step="any"
                     value={channel.calibrationOffset ?? 0}
@@ -879,11 +879,11 @@ export function NodesPage() {
               disabled={saving}
               onClick={() => setOpen(false)}
             >
-              Cancel
+              Hủy
             </Button>
 
             <Button type="submit" disabled={saving}>
-              {saving ? 'Saving...' : 'Save'}
+              {saving ? 'Đang lưu...' : 'Lưu'}
             </Button>
           </div>
           </div>

@@ -51,22 +51,22 @@ export function SensorHistoryPage() {
   return (
     <div>
       <PageHeader
-        title="Sensor history"
-        description="Historical readings, stats and CSV export."
-        actions={<Button onClick={() => downloadCsv('sensor-history.csv', [['Time', 'Value', 'Unit'], ...readings.map((r) => [r.recordedAt, String(r.value), r.unit || ''])])}>Export CSV</Button>}
+        title="Lịch sử dữ liệu cảm biến"
+        description="Xem dữ liệu đo theo thời gian, thống kê và xuất tệp CSV."
+        actions={<Button onClick={() => downloadCsv('sensor-history.csv', [['Time', 'Value', 'Unit'], ...readings.map((r) => [r.recordedAt, String(r.value), r.unit || ''])])}>Xuất CSV</Button>}
       />
       <ErrorBox message={error} />
       <div className="mb-4 grid gap-2 md:grid-cols-3 xl:grid-cols-6">
         <Select value={farmId} onChange={(e) => setFarmId(e.target.value)}>
-          <option value="">All farms</option>
+          <option value="">Tất cả trang trại</option>
           {farms.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
         </Select>
         <Select value={zoneId} onChange={(e) => setZoneId(e.target.value)}>
-          <option value="">All zones</option>
+          <option value="">Tất cả phân khu</option>
           {zones.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}
         </Select>
         <Select value={nodeId} onChange={(e) => setNodeId(e.target.value)}>
-          <option value="">All nodes</option>
+          <option value="">Tất cả nút cảm biến</option>
           {nodes.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
         </Select>
         <Select value={sensorType} onChange={(e) => setSensorType(e.target.value as SensorType)}>
@@ -76,10 +76,10 @@ export function SensorHistoryPage() {
         <Input type="date" value={to} onChange={(e) => { setTo(e.target.value); load() }} />
       </div>
       <div className="grid gap-3 sm:grid-cols-4">
-        <StatCard label="Min" value={formatNumber(stats.min)} />
-        <StatCard label="Max" value={formatNumber(stats.max)} />
-        <StatCard label="Average" value={formatNumber(stats.avg)} />
-        <StatCard label="Latest" value={latest ? formatNumber(latest.value) : '—'} hint={formatDate(latest?.recordedAt)} />
+        <StatCard label="Thấp nhất" value={formatNumber(stats.min)} />
+        <StatCard label="Cao nhất" value={formatNumber(stats.max)} />
+        <StatCard label="Trung bình" value={formatNumber(stats.avg)} />
+        <StatCard label="Mới nhất" value={latest ? formatNumber(latest.value) : '—'} hint={formatDate(latest?.recordedAt)} />
       </div>
       <Card className="mt-4">
         <div className="h-64">
@@ -88,13 +88,13 @@ export function SensorHistoryPage() {
               <XAxis dataKey="recordedAt" hide />
               <YAxis />
               <Tooltip />
-              <Line type="monotone" dataKey="value" stroke="#c45c26" strokeWidth={2} dot={false} />
+              <Line type="monotone" dataKey="value" name="Giá trị đo" stroke="#c45c26" strokeWidth={2} dot={false} />
             </LineChart>
           </ResponsiveContainer>
         </div>
       </Card>
       <Card className="mt-4">
-        <Table headers={['Time', 'Value', 'Zone']}>
+        <Table headers={['Thời gian', 'Giá trị', 'Phân khu']}>
           {readings.map((r) => (
             <tr key={r.id}>
               <td className="px-3 py-2">{formatDate(r.recordedAt)}</td>

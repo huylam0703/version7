@@ -44,19 +44,19 @@ export function DashboardPage() {
     humidity: r.humidity,
   }))
   const statusDist = (data.statusDistribution || [
-    { name: 'Online', value: Number(data.onlineSensors || 0) },
-    { name: 'Offline', value: Number(data.offlineSensors || 0) },
+    { name: 'Đang kết nối', value: Number(data.onlineSensors || 0) },
+    { name: 'Mất kết nối', value: Number(data.offlineSensors || 0) },
   ]) as { name: string; value: number }[]
 
   return (
     <div>
       <PageHeader
-        title="Farm dashboard"
-        description="Overview of farms, sensors, alerts and UAV collection missions."
+        title="Tổng quan trang trại"
+        description="Tổng quan về trang trại, cảm biến, cảnh báo và nhiệm vụ thu thập dữ liệu bằng UAV."
         actions={
           <div className="flex gap-2">
             <Select value={farmId} onChange={(e) => setFarmId(e.target.value)}>
-              <option value="">All farms</option>
+              <option value="">Tất cả trang trại</option>
               {farms.map((f) => (
                 <option key={f.id} value={f.id}>
                   {f.name}
@@ -64,41 +64,41 @@ export function DashboardPage() {
               ))}
             </Select>
             <Select value={range} onChange={(e) => setRange(e.target.value)}>
-              <option value="24h">Last 24 hours</option>
-              <option value="7d">Last 7 days</option>
-              <option value="30d">Last 30 days</option>
+              <option value="24h">24 giờ qua</option>
+              <option value="7d">7 ngày qua</option>
+              <option value="30d">30 ngày qua</option>
             </Select>
           </div>
         }
       />
       <ErrorBox message={error} />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Farms" value={Number(data.totalFarms ?? farms.length)} />
-        <StatCard label="Zones" value={Number(data.totalZones ?? 0)} />
-        <StatCard label="Sensor nodes" value={Number(data.totalSensors ?? 0)} />
-        <StatCard label="Online sensors" value={Number(data.onlineSensors ?? 0)} />
-        <StatCard label="Offline sensors" value={Number(data.offlineSensors ?? 0)} />
-        <StatCard label="Active alerts" value={Number(data.activeAlerts ?? alerts.filter((a) => a.status !== 'closed').length)} />
-        <StatCard label="Active UAV missions" value={Number(data.activeMissions ?? missions.filter((m) => m.status === 'inProgress').length)} />
-        <StatCard label="Sync status" value="Synced" hint="2 minutes ago" />
+        <StatCard label="Trang trại" value={Number(data.totalFarms ?? farms.length)} />
+        <StatCard label="Phân khu" value={Number(data.totalZones ?? 0)} />
+        <StatCard label="Nút cảm biến" value={Number(data.totalSensors ?? 0)} />
+        <StatCard label="Cảm biến đang kết nối" value={Number(data.onlineSensors ?? 0)} />
+        <StatCard label="Cảm biến mất kết nối" value={Number(data.offlineSensors ?? 0)} />
+        <StatCard label="Cảnh báo đang mở" value={Number(data.activeAlerts ?? alerts.filter((a) => a.status !== 'closed').length)} />
+        <StatCard label="Nhiệm vụ UAV đang thực hiện" value={Number(data.activeMissions ?? missions.filter((m) => m.status === 'inProgress').length)} />
+        <StatCard label="Trạng thái đồng bộ" value="Đã đồng bộ" hint="2 phút trước" />
       </div>
 
       <div className="mt-6 grid gap-4 xl:grid-cols-3">
         <Card className="xl:col-span-2">
-          <h3 className="mb-3 font-medium">Temperature</h3>
+          <h3 className="mb-3 font-medium">Nhiệt độ</h3>
           <div className="h-56">
             <ResponsiveContainer>
               <LineChart data={chartData}>
                 <XAxis dataKey="time" hide />
                 <YAxis />
                 <Tooltip />
-                <Line type="monotone" dataKey="temperature" stroke="#c45c26" strokeWidth={2} dot={false} />
+                <Line type="monotone" dataKey="temperature" name="Nhiệt độ" stroke="#c45c26" strokeWidth={2} dot={false} />
               </LineChart>
             </ResponsiveContainer>
           </div>
         </Card>
         <Card>
-          <h3 className="mb-3 font-medium">Sensor status</h3>
+          <h3 className="mb-3 font-medium">Trạng thái cảm biến</h3>
           <div className="h-56">
             <ResponsiveContainer>
               <PieChart>
@@ -113,27 +113,27 @@ export function DashboardPage() {
           </div>
         </Card>
         <Card>
-          <h3 className="mb-3 font-medium">Soil moisture</h3>
+          <h3 className="mb-3 font-medium">Độ ẩm đất</h3>
           <div className="h-48">
             <ResponsiveContainer>
               <LineChart data={chartData}>
                 <XAxis dataKey="time" hide />
                 <YAxis />
                 <Tooltip />
-                <Line type="monotone" dataKey="moisture" stroke="#1d4ed8" strokeWidth={2} dot={false} />
+                <Line type="monotone" dataKey="moisture" name="Độ ẩm đất" stroke="#1d4ed8" strokeWidth={2} dot={false} />
               </LineChart>
             </ResponsiveContainer>
           </div>
         </Card>
         <Card>
-          <h3 className="mb-3 font-medium">Air humidity</h3>
+          <h3 className="mb-3 font-medium">Độ ẩm không khí</h3>
           <div className="h-48">
             <ResponsiveContainer>
               <LineChart data={chartData}>
                 <XAxis dataKey="time" hide />
                 <YAxis />
                 <Tooltip />
-                <Line type="monotone" dataKey="humidity" stroke="#b45309" strokeWidth={2} dot={false} />
+                <Line type="monotone" dataKey="humidity" name="Độ ẩm không khí" stroke="#b45309" strokeWidth={2} dot={false} />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -142,8 +142,8 @@ export function DashboardPage() {
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
         <Card>
-          <h3 className="mb-3 font-medium">Recent alerts</h3>
-          <Table headers={['Alert', 'Severity', 'Time']}>
+          <h3 className="mb-3 font-medium">Cảnh báo gần đây</h3>
+          <Table headers={['Cảnh báo', 'Mức độ', 'Thời gian']}>
             {alerts.map((a) => (
               <tr key={a.id}>
                 <td className="px-3 py-2">{a.title}</td>
@@ -154,8 +154,8 @@ export function DashboardPage() {
           </Table>
         </Card>
         <Card>
-          <h3 className="mb-3 font-medium">Recent missions</h3>
-          <Table headers={['Mission', 'Status', 'Farm']}>
+          <h3 className="mb-3 font-medium">Nhiệm vụ gần đây</h3>
+          <Table headers={['Nhiệm vụ', 'Trạng thái', 'Trang trại']}>
             {missions.map((m) => (
               <tr key={m.id}>
                 <td className="px-3 py-2">{m.name}</td>

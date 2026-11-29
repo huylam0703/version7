@@ -203,10 +203,10 @@ export type MissionResult = {
 }
 
 export const SENSOR_TYPE_LABEL: Record<SensorType, string> = {
-  soilMoisture: 'Soil Moisture (%)',
-  airTemperature: 'Air Temperature (°C)',
-  airHumidity: 'Air Humidity (%)',
-  lightIntensity: 'Light Intensity (lux)',
+  soilMoisture: 'Độ ẩm đất (%)',
+  airTemperature: 'Nhiệt độ không khí (°C)',
+  airHumidity: 'Độ ẩm không khí (%)',
+  lightIntensity: 'Cường độ ánh sáng (lux)',
   ph: 'pH',
-  waterLevel: 'Water Level (cm)',
+  waterLevel: 'Mực nước (cm)',
 }

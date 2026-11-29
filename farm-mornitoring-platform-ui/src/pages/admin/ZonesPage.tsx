@@ -100,7 +100,7 @@ export function ZonesPage() {
     }) ?? []
   const draft = readBoundary({ boundaryGeojson: boundary })
   const validDraft = isValidBoundary(draft)
-  const geometryError = boundary && !validDraft ? 'Draw a valid polygon without crossing edges.' :
+  const geometryError = boundary && !validDraft ? 'Vui lòng vẽ ranh giới có các cạnh không giao nhau.' :
     draft && hasFarmBoundary ? zoneBoundaryError(draft, farmOutline.polygon, siblingZones) : ''
   const center = validDraft ? boundaryCenter(draft) : undefined
 
@@ -108,7 +108,7 @@ export function ZonesPage() {
     e.preventDefault()
     if (saving || drawing || !savedContext || !hasFarmBoundary || !validDraft || !center || geometryError) return
     if (!form.name?.trim()) {
-      setFormError('Zone name is required.')
+      setFormError('Vui lòng nhập tên phân khu.')
       return
     }
 
@@ -162,19 +162,19 @@ export function ZonesPage() {
   return (
     <div>
       <PageHeader
-        title="Zone management"
-        description="Draw and manage crop zones within farm boundaries."
-        actions={<Button onClick={() => openForm()} disabled={editLoading || saving}>Create zone</Button>}
+        title="Quản lý phân khu"
+        description="Vẽ và quản lý các phân khu canh tác trong ranh giới trang trại."
+        actions={<Button onClick={() => openForm()} disabled={editLoading || saving}>Tạo phân khu</Button>}
       />
       <ErrorBox message={error} />
       <div className="mb-4 max-w-xs">
-        <Select label="Farm" value={farmId} onChange={e => setFarmId(e.target.value)}>
-          <option value="">All farms</option>
+        <Select label="Trang trại" value={farmId} onChange={e => setFarmId(e.target.value)}>
+          <option value="">Tất cả trang trại</option>
           {farms.map(farm => <option key={farm.id} value={farm.id}>{farm.name}</option>)}
         </Select>
       </div>
       {listFarm && !isValidBoundary(listOutline?.polygon) && (
-        <p className="mb-3 text-sm text-amber-800">Add a boundary in Farm management before drawing zones for this farm.</p>
+        <p className="mb-3 text-sm text-amber-800">Thêm ranh giới ở trang Quản lý trang trại trước khi vẽ phân khu.</p>
       )}
       {activeResults && (listOutline || points.length > 0 || zoneOutlines.length > 0) && (
         <FarmZoneMap
@@ -189,15 +189,15 @@ export function ZonesPage() {
       )}
       <Card className="mt-4">
         {loading ? (
-          <p className="py-4 text-center">Loading zones...</p>
+          <p className="py-4 text-center">Đang tải phân khu...</p>
         ) : error && !activeResults ? (
           <div className="py-4 text-center">
-            <Button variant="outline" onClick={() => setRevision(value => value + 1)}>Retry</Button>
+            <Button variant="outline" onClick={() => setRevision(value => value + 1)}>Thử lại</Button>
           </div>
         ) : zones.length === 0 ? (
-          <Empty text="No zones found." />
+          <Empty text="Không tìm thấy phân khu." />
         ) : (
-          <Table headers={['Zone', 'Farm', 'Crop', 'Area (ha)', 'Sensors', 'Status', 'Actions']}>
+          <Table headers={['Phân khu', 'Trang trại', 'Cây trồng', 'Diện tích (ha)', 'Cảm biến', 'Trạng thái', 'Thao tác']}>
             {zones.map(zone => (
               <tr key={zone.id}>
                 <td className="px-3 py-2">{zone.name}</td>
@@ -205,21 +205,21 @@ export function ZonesPage() {
                 <td className="px-3 py-2">{zone.cropType || '—'}</td>
                 <td className="px-3 py-2">{zoneArea(zone)}</td>
                 <td className="px-3 py-2">{zone.sensorCount ?? '—'}</td>
-                <td className="px-3 py-2">{zone.isActive === false ? 'Inactive' : 'Active'}</td>
+                <td className="px-3 py-2">{zone.isActive === false ? 'Ngừng hoạt động' : 'Đang hoạt động'}</td>
                 <td className="space-x-2 px-3 py-2">
-                  <button className="text-brand disabled:opacity-50" disabled={editLoading || saving} onClick={() => openEdit(zone.id)}>Edit</button>
-                  <button disabled={saving} onClick={() => changeStatus(zone)}>{zone.isActive === false ? 'Activate' : 'Deactivate'}</button>
+                  <button className="text-brand disabled:opacity-50" disabled={editLoading || saving} onClick={() => openEdit(zone.id)}>Chỉnh sửa</button>
+                  <button disabled={saving} onClick={() => changeStatus(zone)}>{zone.isActive === false ? 'Kích hoạt' : 'Ngừng hoạt động'}</button>
                 </td>
               </tr>
             ))}
           </Table>
         )}
       </Card>
-      <Modal open={open} title={editingId ? 'Edit zone' : 'Create zone'} wide onClose={() => { if (!saving) setOpen(false) }}>
+      <Modal open={open} title={editingId ? 'Chỉnh sửa phân khu' : 'Tạo phân khu'} wide onClose={() => { if (!saving) setOpen(false) }}>
         <form className="space-y-4" onSubmit={onSubmit}>
           <ErrorBox message={formError || contextError || geometryError} />
           <div className="grid gap-3 sm:grid-cols-3">
-            <Select label="Farm" aria-label="Farm" disabled={!!editingId || saving} value={form.farmId || ''} onChange={e => {
+            <Select label="Trang trại" aria-label="Trang trại" disabled={!!editingId || saving} value={form.farmId || ''} onChange={e => {
               setContext(null)
               setContextError('')
               setFormError('')
@@ -227,18 +227,18 @@ export function ZonesPage() {
               setDrawing(false)
               setForm({ ...form, farmId: e.target.value })
             }}>
-              <option value="">Select farm</option>
+              <option value="">Chọn trang trại</option>
               {farms.map(farm => <option key={farm.id} value={farm.id}>{farm.name}</option>)}
             </Select>
-            <Input label="Zone name" value={form.name || ''} onChange={e => setForm({ ...form, name: e.target.value })} maxLength={100} required />
-            <Input label="Crop type" value={form.cropType || ''} onChange={e => setForm({ ...form, cropType: e.target.value })} maxLength={100} />
+            <Input label="Tên phân khu" value={form.name || ''} onChange={e => setForm({ ...form, name: e.target.value })} maxLength={100} required />
+            <Input label="Loại cây trồng" value={form.cropType || ''} onChange={e => setForm({ ...form, cropType: e.target.value })} maxLength={100} />
           </div>
           {!chosenFarmId ? (
-            <p className="text-sm text-muted">Select a farm to load its boundary and existing zones.</p>
+            <p className="text-sm text-muted">Chọn trang trại để xem ranh giới và các phân khu hiện có.</p>
           ) : !savedContext && !contextError ? (
-            <p role="status" className="text-sm text-muted">Loading farm boundary and zones...</p>
+            <p role="status" className="text-sm text-muted">Đang tải ranh giới và phân khu...</p>
           ) : savedContext && !hasFarmBoundary ? (
-            <p className="text-sm text-amber-800">Add a valid boundary to this farm in Farm management before saving a zone.</p>
+            <p className="text-sm text-amber-800">Thêm ranh giới hợp lệ ở trang Quản lý trang trại trước khi lưu phân khu.</p>
           ) : null}
           {hasFarmBoundary && (
             <>
@@ -253,15 +253,15 @@ export function ZonesPage() {
                 height={340}
               />
               <dl className="flex flex-wrap gap-x-8 gap-y-2 rounded-xl bg-stone-50 px-4 py-3 text-sm">
-                <div><dt className="text-muted">Area (ha)</dt><dd>{validDraft ? areaInHectares(draft).toFixed(2) : '—'}</dd></div>
-                <div><dt className="text-muted">Center coordinates</dt><dd>{center ? center.map(value => value.toFixed(6)).join(', ') : '—'}</dd></div>
+                <div><dt className="text-muted">Diện tích (ha)</dt><dd>{validDraft ? areaInHectares(draft).toFixed(2) : '—'}</dd></div>
+                <div><dt className="text-muted">Tọa độ tâm</dt><dd>{center ? center.map(value => value.toFixed(6)).join(', ') : '—'}</dd></div>
               </dl>
             </>
           )}
           <div className="flex justify-end gap-2">
-            <Button variant="outline" disabled={saving} onClick={() => setOpen(false)}>Cancel</Button>
+            <Button variant="outline" disabled={saving} onClick={() => setOpen(false)}>Hủy</Button>
             <Button type="submit" disabled={saving || drawing || !hasFarmBoundary || !validDraft || !!geometryError}>
-              {saving ? 'Saving...' : 'Save'}
+              {saving ? 'Đang lưu...' : 'Lưu'}
             </Button>
           </div>
         </form>

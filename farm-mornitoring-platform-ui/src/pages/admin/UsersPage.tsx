@@ -188,8 +188,8 @@ export function UsersPage() {
   return (
     <div>
       <PageHeader
-        title="User management"
-        description="Farm administrators can create, edit, lock and unlock accounts."
+        title="Quản lý người dùng"
+        description="Quản trị viên trang trại có thể tạo, chỉnh sửa, khóa và mở khóa tài khoản."
         actions={
           <Button
             onClick={() => {
@@ -197,7 +197,7 @@ export function UsersPage() {
               setCreateOpen(true)
             }}
           >
-            Create user
+            Tạo tài khoản
           </Button>
         }
       />
@@ -208,48 +208,48 @@ export function UsersPage() {
         <form className="flex flex-wrap items-end gap-3" onSubmit={onSearch}>
           <div className="min-w-56 flex-1">
             <Input
-              label="Search"
+              label="Tìm kiếm"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Name or email"
+              placeholder="Tên hoặc email"
             />
           </div>
 
           <Select
-            label="Role"
+            label="Vai trò"
             value={roleFilter}
             onChange={(e) => {
               setRoleFilter(e.target.value)
               setPage(1)
             }}
           >
-            <option value="">All</option>
-            <option value="ADMIN">ADMIN</option>
-            <option value="OPERATOR">OPERATOR</option>
+            <option value="">Tất cả</option>
+            <option value="ADMIN">Quản trị viên trang trại</option>
+            <option value="OPERATOR">Người vận hành UAV và thiết bị</option>
           </Select>
 
           <Select
-            label="Status"
+            label="Trạng thái"
             value={statusFilter}
             onChange={(e) => {
               setStatusFilter(e.target.value)
               setPage(1)
             }}
           >
-            <option value="">All</option>
-            <option value="ACTIVE">ACTIVE</option>
-            <option value="LOCKED">LOCKED</option>
+            <option value="">Tất cả</option>
+            <option value="ACTIVE">Đang hoạt động</option>
+            <option value="LOCKED">Đã khóa</option>
           </Select>
 
-          <Button type="submit">Search</Button>
+          <Button type="submit">Tìm kiếm</Button>
         </form>
       </Card>
 
       <Card>
         {users.length === 0 ? (
-          <Empty text="No users found." />
+          <Empty text="Không tìm thấy người dùng." />
         ) : (
-          <Table headers={['Name', 'Email', 'Role', 'Status', 'Phone', 'Actions']}>
+          <Table headers={['Tên', 'Email', 'Vai trò', 'Trạng thái', 'Số điện thoại', 'Thao tác']}>
             {users.map((u) => {
               const isSelf = u.userId === me?.userId
               const locked = u.status?.toUpperCase() === 'LOCKED'
@@ -258,15 +258,15 @@ export function UsersPage() {
                 <tr key={u.userId}>
                   <td className="px-3 py-2">{u.fullName}</td>
                   <td className="px-3 py-2">{u.email}</td>
-                  <td className="px-3 py-2">{u.role}</td>
+                  <td className="px-3 py-2">{u.role === 'ADMIN' ? 'Quản trị viên trang trại' : 'Người vận hành UAV và thiết bị'}</td>
                   <td className="px-3 py-2">
-                    <Badge color={locked ? 'red' : 'green'}>{u.status}</Badge>
+                    <Badge color={locked ? 'red' : 'green'}>{locked ? 'Đã khóa' : u.status?.toUpperCase() === 'ACTIVE' ? 'Đang hoạt động' : u.status}</Badge>
                   </td>
                   <td className="px-3 py-2">{u.phone || '—'}</td>
                   <td className="px-3 py-2">
                     <div className="flex gap-2">
                       <Button variant="outline" onClick={() => openEdit(u)}>
-                        Edit
+                        Chỉnh sửa
                       </Button>
                       {!isSelf && (
                         <Button
@@ -274,7 +274,7 @@ export function UsersPage() {
                           disabled={busyId === u.userId}
                           onClick={() => setLockTarget(u)}
                         >
-                          {locked ? 'Unlock' : 'Lock'}
+                          {locked ? 'Mở khóa' : 'Khóa'}
                         </Button>
                       )}
                     </div>
@@ -287,18 +287,18 @@ export function UsersPage() {
 
         <div className="mt-3 flex items-center justify-between text-sm text-muted">
           <span>
-            Page {page} / {totalPages} · {total} users
+            Trang {page} / {totalPages} · {total} người dùng
           </span>
           <div className="flex gap-2">
             <Button variant="outline" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-              Previous
+              Trước
             </Button>
             <Button
               variant="outline"
               disabled={page >= totalPages}
               onClick={() => setPage((p) => p + 1)}
             >
-              Next
+              Tiếp
             </Button>
           </div>
         </div>
@@ -326,11 +326,11 @@ export function UsersPage() {
       />
 
       {/* Modal tạo user */}
-      <Modal open={createOpen} title="Create user" onClose={closeCreate}>
+      <Modal open={createOpen} title="Tạo tài khoản" onClose={closeCreate}>
         <form className="space-y-3" onSubmit={onCreate}>
           <ErrorBox message={formError} />
           <Input
-            label="Full name"
+            label="Họ và tên"
             value={createForm.fullName}
             onChange={(e) => setCreateForm((f) => ({ ...f, fullName: e.target.value }))}
             required
@@ -343,72 +343,72 @@ export function UsersPage() {
             required
           />
           <Input
-            label="Password"
+            label="Mật khẩu"
             type="password"
             value={createForm.password}
             onChange={(e) => setCreateForm((f) => ({ ...f, password: e.target.value }))}
             required
           />
           <Input
-            label="Phone"
+            label="Số điện thoại"
             value={createForm.phone}
             onChange={(e) => setCreateForm((f) => ({ ...f, phone: e.target.value }))}
-            placeholder="Optional"
+            placeholder="Không bắt buộc"
           />
           <Select
-            label="Role"
+            label="Vai trò"
             value={createForm.role}
             onChange={(e) => setCreateForm((f) => ({ ...f, role: e.target.value as UserRole }))}
           >
-            <option value="OPERATOR">UAV and Device Operator</option>
-            <option value="ADMIN">Farm Administrator</option>
+            <option value="OPERATOR">Người vận hành UAV và thiết bị</option>
+            <option value="ADMIN">Quản trị viên trang trại</option>
           </Select>
           <div className="flex justify-end gap-2 pt-2">
             <Button onClick={closeCreate} disabled={saving}>
-              Cancel
+              Hủy
             </Button>
             <Button type="submit" disabled={saving}>
-              {saving ? 'Creating...' : 'Save'}
+              {saving ? 'Đang tạo...' : 'Lưu'}
             </Button>
           </div>
         </form>
       </Modal>
 
       {/* Modal sửa user */}
-      <Modal open={editing !== null} title="Edit user" onClose={closeEdit}>
+      <Modal open={editing !== null} title="Chỉnh sửa tài khoản" onClose={closeEdit}>
         <form className="space-y-3" onSubmit={onEdit}>
           <ErrorBox message={formError} />
           <Input label="Email" value={editing?.email ?? ''} disabled />
           <Input
-            label="Full name"
+            label="Họ và tên"
             value={editForm.fullName}
             onChange={(e) => setEditForm((f) => ({ ...f, fullName: e.target.value }))}
             required
           />
           <Input
-            label="Phone"
+            label="Số điện thoại"
             value={editForm.phone}
             onChange={(e) => setEditForm((f) => ({ ...f, phone: e.target.value }))}
-            placeholder="Optional"
+            placeholder="Không bắt buộc"
           />
           <Select
-            label="Role"
+            label="Vai trò"
             value={editForm.role}
             disabled={editingSelf}
             onChange={(e) => setEditForm((f) => ({ ...f, role: e.target.value as UserRole }))}
           >
-            <option value="OPERATOR">UAV and Device Operator</option>
-            <option value="ADMIN">Farm Administrator</option>
+            <option value="OPERATOR">Người vận hành UAV và thiết bị</option>
+            <option value="ADMIN">Quản trị viên trang trại</option>
           </Select>
           {editingSelf && (
             <p className="text-xs text-muted">Bạn không thể tự đổi vai trò của chính mình.</p>
           )}
           <div className="flex justify-end gap-2 pt-2">
             <Button onClick={closeEdit} disabled={saving}>
-              Cancel
+              Hủy
             </Button>
             <Button type="submit" disabled={saving}>
-              {saving ? 'Saving...' : 'Save'}
+              {saving ? 'Đang lưu...' : 'Lưu'}
             </Button>
           </div>
         </form>

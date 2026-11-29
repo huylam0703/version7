@@ -25,6 +25,16 @@ export const authApi = {
     return response.data.result
   },
 
+  forgotPassword: async (email: string) => {
+    const response = await axiosClient.post('/v1/auth/forgot-password', { email })
+    return response.data
+  },
+
+  resetPassword: async (email: string, otp: string) => {
+    const response = await axiosClient.post('/v1/auth/reset-password', { email, otp })
+    return response.data
+  },
+
   logout: async (refreshToken: string) => {
     return axiosClient.post('/v1/auth/logout', {
       refreshToken,

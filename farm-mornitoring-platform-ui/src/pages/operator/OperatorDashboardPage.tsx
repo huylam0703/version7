@@ -20,17 +20,17 @@ export function OperatorDashboardPage() {
 
   return (
     <div>
-      <PageHeader title="Operator dashboard" description="Equipment and collection missions. Flight control is not included." />
+      <PageHeader title="Tổng quan vận hành" description="Tổng quan về thiết bị và các nhiệm vụ thu thập dữ liệu. Bảng điều khiển này không có chức năng điều khiển chuyến bay." />
       <ErrorBox message={error} />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Sensor nodes" value={Number(data.sensorCount ?? 0)} />
-        <StatCard label="UAVs" value={Number(data.uavCount ?? 0)} />
-        <StatCard label="Gateways" value={Number(data.gatewayCount ?? 0)} />
-        <StatCard label="Active missions" value={Number(data.activeMissions ?? 0)} />
+        <StatCard label="Nút cảm biến" value={Number(data.sensorCount ?? 0)} />
+        <StatCard label="Thiết bị bay UAV" value={Number(data.uavCount ?? 0)} />
+        <StatCard label="Bộ thu" value={Number(data.gatewayCount ?? 0)} />
+        <StatCard label="Nhiệm vụ đang thực hiện" value={Number(data.activeMissions ?? 0)} />
       </div>
       <Card className="mt-4">
-        <h3 className="mb-3 font-medium">Recent missions</h3>
-        <Table headers={['Mission', 'Status', 'UAV', 'When']}>
+        <h3 className="mb-3 font-medium">Nhiệm vụ gần đây</h3>
+        <Table headers={['Nhiệm vụ', 'Trạng thái', 'UAV', 'Thời gian']}>
           {missions.map((m) => (
             <tr key={m.id}>
               <td className="px-3 py-2">{m.name}</td>

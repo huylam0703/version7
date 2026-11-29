@@ -48,12 +48,12 @@ export function NotificationsPage() {
 
   return (
     <div>
-      <PageHeader title="Notifications"
+      <PageHeader title="Thông báo"
         actions={<Button disabled={pending || !items.some((item) => !item.isRead)}
-          onClick={() => change(notificationApi.markAllRead)}>Mark all read</Button>} />
+          onClick={() => change(notificationApi.markAllRead)}>Đánh dấu tất cả là đã đọc</Button>} />
       <ErrorBox message={error} />
       <div className="space-y-2">
-        {items.length === 0 ? <Card><Empty text="No notifications." /></Card> : items.map((n) => (
+        {items.length === 0 ? <Card><Empty text="Chưa có thông báo." /></Card> : items.map((n) => (
           <Card key={n.id} className={n.isRead ? 'opacity-70' : ''}>
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -63,10 +63,10 @@ export function NotificationsPage() {
               </div>
               <div className="flex gap-2">
                 {!n.isRead && <Button variant="outline" disabled={pending}
-                  onClick={() => change(() => notificationApi.markRead(n.id))}>Mark read</Button>}
+                  onClick={() => change(() => notificationApi.markRead(n.id))}>Đánh dấu đã đọc</Button>}
                 <Button variant="ghost" disabled={pending} onClick={() => {
-                  if (window.confirm('Delete this notification?')) void change(() => notificationApi.remove(n.id))
-                }}>Delete</Button>
+                  if (window.confirm('Xóa thông báo này?')) void change(() => notificationApi.remove(n.id))
+                }}>Xóa</Button>
               </div>
             </div>
           </Card>

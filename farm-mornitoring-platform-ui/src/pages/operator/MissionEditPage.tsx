@@ -87,14 +87,14 @@ export function MissionEditPage() {
   }
 
   if (loading) {
-    return <p className="p-4 text-gray-500">Loading mission...</p>
+    return <p className="p-4 text-gray-500">Đang tải nhiệm vụ...</p>
   }
 
   if (!mission) {
     return (
       <div>
-        <PageHeader title="Edit mission" />
-        <ErrorBox message={error || 'Mission not found'} />
+        <PageHeader title="Chỉnh sửa nhiệm vụ" />
+        <ErrorBox message={error || 'Không tìm thấy nhiệm vụ'} />
       </div>
     )
   }
@@ -102,10 +102,10 @@ export function MissionEditPage() {
   if (mission.status !== 'planned') {
     return (
       <div>
-        <PageHeader title="Edit mission" />
-        <ErrorBox message="Only planned missions can be edited." />
+        <PageHeader title="Chỉnh sửa nhiệm vụ" />
+        <ErrorBox message="Chỉ có thể chỉnh sửa nhiệm vụ đã lên lịch." />
         <Button onClick={() => navigate(`/missions/${id}`)}>
-          Back to monitor
+          Quay lại trang theo dõi
         </Button>
       </div>
     )
@@ -114,8 +114,8 @@ export function MissionEditPage() {
   return (
     <div>
       <PageHeader
-        title="Edit mission"
-        description="Update mission name, notes and planned time."
+        title="Chỉnh sửa nhiệm vụ"
+        description="Cập nhật tên, ghi chú và thời gian dự kiến của nhiệm vụ."
       />
 
       <ErrorBox message={error} />
@@ -123,7 +123,7 @@ export function MissionEditPage() {
       <Card>
         <form onSubmit={onSubmit} className="space-y-4">
           <Input
-            label="Mission name"
+            label="Tên nhiệm vụ"
             value={name}
             onChange={(e) => setName(e.target.value)}
             maxLength={150}
@@ -131,7 +131,7 @@ export function MissionEditPage() {
           />
 
           <Input
-            label="Planned at"
+            label="Thời gian dự kiến"
             type="datetime-local"
             value={plannedAt}
             onChange={(e) => setPlannedAt(e.target.value)}
@@ -139,7 +139,7 @@ export function MissionEditPage() {
           />
 
           <Textarea
-            label="Operational notes"
+            label="Ghi chú vận hành"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             rows={5}
@@ -147,7 +147,7 @@ export function MissionEditPage() {
 
           <div className="flex gap-2">
             <Button type="submit" disabled={saving}>
-              {saving ? 'Saving...' : 'Save changes'}
+              {saving ? 'Đang lưu...' : 'Lưu thay đổi'}
             </Button>
 
             <Button
@@ -155,7 +155,7 @@ export function MissionEditPage() {
               onClick={() => navigate(`/missions/${id}`)}
               disabled={saving}
             >
-              Cancel
+              Hủy
             </Button>
           </div>
         </form>

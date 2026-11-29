@@ -41,17 +41,17 @@ export function SettingsPage() {
 
   return (
     <div>
-      <PageHeader title="Account settings" description="Update your profile. Role cannot be changed here." />
+      <PageHeader title="Cài đặt tài khoản" description="Cập nhật thông tin cá nhân. Vai trò do quản trị viên thiết lập." />
       <Card className="max-w-lg">
         <form className="space-y-3" onSubmit={onSubmit}>
           <ErrorBox message={error} />
           {message ? <p className="text-sm text-green-700">{message}</p> : null}
           <Input label="Email" value={user?.email || ''} disabled />
-          <Input label="Full name" value={fullName} onChange={(e) => setFullName(e.target.value)} disabled={!isAdmin} />
-          <Input label="Phone" value={phone} onChange={(e) => setPhone(e.target.value)} disabled={!isAdmin} />
+          <Input label="Họ và tên" value={fullName} onChange={(e) => setFullName(e.target.value)} disabled={!isAdmin} />
+          <Input label="Số điện thoại" value={phone} onChange={(e) => setPhone(e.target.value)} disabled={!isAdmin} />
           
           <Button type="submit" disabled={saving}>
-            {saving ? 'Saving...' : 'Save'}
+            {saving ? 'Đang lưu...' : 'Lưu'}
           </Button>
           
         </form>

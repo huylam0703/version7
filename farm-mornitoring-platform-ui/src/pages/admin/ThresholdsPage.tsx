@@ -46,44 +46,44 @@ export function ThresholdsPage() {
   return (
     <div>
       <PageHeader
-        title="Alert thresholds"
-        description="Set min/max values that create alerts. Admin only."
-        actions={<Button onClick={() => { setForm(newThreshold); setOpen(true) }}>Add threshold</Button>}
+        title="Ngưỡng cảnh báo"
+        description="Đặt giới hạn dưới và trên để tạo cảnh báo. Chỉ quản trị viên có quyền thiết lập."
+        actions={<Button onClick={() => { setForm(newThreshold); setOpen(true) }}>Thêm ngưỡng</Button>}
       />
       <ErrorBox message={error} />
       <Card>
-        {items.length === 0 ? <Empty text="No saved thresholds." /> : (
-          <Table headers={['Farm', 'Sensor type', 'Min', 'Max', 'Severity', 'Actions']}>
+        {items.length === 0 ? <Empty text="Chưa có ngưỡng cảnh báo." /> : (
+          <Table headers={['Trang trại', 'Loại cảm biến', 'Thấp nhất', 'Cao nhất', 'Mức độ', 'Thao tác']}>
             {items.map((t) => (
               <tr key={t.id}>
-                <td className="px-3 py-2">{t.farmId ? farms.find((farm) => farm.id === t.farmId)?.name ?? t.farmId : 'All farms'}</td>
+                <td className="px-3 py-2">{t.farmId ? farms.find((farm) => farm.id === t.farmId)?.name ?? t.farmId : 'Tất cả trang trại'}</td>
                 <td className="px-3 py-2">{SENSOR_TYPE_LABEL[t.sensorType]}</td>
                 <td className="px-3 py-2">{t.minValue ?? '—'}</td>
                 <td className="px-3 py-2">{t.maxValue ?? '—'}</td>
                 <td className="px-3 py-2">{alertBadge(t.severity)}</td>
-                <td className="px-3 py-2"><Button onClick={() => { setForm(t); setOpen(true) }}>Edit</Button></td>
+                <td className="px-3 py-2"><Button onClick={() => { setForm(t); setOpen(true) }}>Chỉnh sửa</Button></td>
               </tr>
             ))}
           </Table>
         )}
       </Card>
-      <Modal open={open} title={form.id ? 'Edit threshold' : 'New threshold'} onClose={() => setOpen(false)}>
+      <Modal open={open} title={form.id ? 'Chỉnh sửa ngưỡng' : 'Ngưỡng mới'} onClose={() => setOpen(false)}>
         <form className="space-y-3" onSubmit={onSubmit}>
-          <Select label="Farm (optional)" disabled={Boolean(form.id)} value={form.farmId || ''} onChange={(e) => setForm({ ...form, farmId: e.target.value })}>
-            <option value="">All farms</option>
+          <Select label="Trang trại (không bắt buộc)" disabled={Boolean(form.id)} value={form.farmId || ''} onChange={(e) => setForm({ ...form, farmId: e.target.value })}>
+            <option value="">Tất cả trang trại</option>
             {farms.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
           </Select>
-          <Select label="Sensor type" disabled={Boolean(form.id)} value={form.sensorType} onChange={(e) => setForm({ ...form, sensorType: e.target.value as SensorType })}>
+          <Select label="Loại cảm biến" disabled={Boolean(form.id)} value={form.sensorType} onChange={(e) => setForm({ ...form, sensorType: e.target.value as SensorType })}>
             {Object.entries(SENSOR_TYPE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </Select>
-          <Input label="Min" type="number" step="any" value={form.minValue ?? 0} onChange={(e) => setForm({ ...form, minValue: Number(e.target.value) })} />
-          <Input label="Max" type="number" step="any" value={form.maxValue ?? 0} onChange={(e) => setForm({ ...form, maxValue: Number(e.target.value) })} />
-          <Select label="Severity" value={form.severity} onChange={(e) => setForm({ ...form, severity: e.target.value as AlertThreshold['severity'] })}>
-            <option value="info">Info</option>
-            <option value="warning">Warning</option>
-            <option value="critical">Critical</option>
+          <Input label="Thấp nhất" type="number" step="any" value={form.minValue ?? 0} onChange={(e) => setForm({ ...form, minValue: Number(e.target.value) })} />
+          <Input label="Cao nhất" type="number" step="any" value={form.maxValue ?? 0} onChange={(e) => setForm({ ...form, maxValue: Number(e.target.value) })} />
+          <Select label="Mức độ" value={form.severity} onChange={(e) => setForm({ ...form, severity: e.target.value as AlertThreshold['severity'] })}>
+            <option value="info">Thông tin</option>
+            <option value="warning">Cảnh báo</option>
+            <option value="critical">Nghiêm trọng</option>
           </Select>
-          <Button type="submit">Save</Button>
+          <Button type="submit">Lưu</Button>
         </form>
       </Modal>
     </div>

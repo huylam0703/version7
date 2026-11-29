@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { farmApi } from '../../api/farm-device/farmApi'
 import { zoneApi } from '../../api/farm-device/zoneApi'
 import { sensorNodeApi } from '../../api/farm-device/sensorNodeApi'
-import type { SensorNodeDto } from '../../types/sensor'
+import { NODE_STATUS_LABELS, type SensorNodeDto } from '../../types/sensor'
 import { getErrorMessage } from '../../api/errorHandler'
 import type { Farm, Zone } from '../../types'
 import { Button, Card, Empty, ErrorBox, Input, Modal, PageHeader, Table, Textarea } from '../../components/Ui'
@@ -115,7 +115,7 @@ export function FarmsPage() {
 
     if (saving || drawing || !validDraft || !center || !hectares) return
     if (!form.name?.trim()) {
-      setFormError('Farm name is required.')
+      setFormError('Vui lòng nhập tên trang trại.')
       return
     }
 
@@ -196,7 +196,7 @@ export function FarmsPage() {
       id: node.nodeId,
       lat: node.lat,
       lng: node.lng,
-      popup: `${node.name} - ${node.status}`,
+      popup: `${node.name} - ${NODE_STATUS_LABELS[node.status] ?? node.status}`,
     }]
   })
 
@@ -211,15 +211,15 @@ export function FarmsPage() {
   return (
     <div>
       <PageHeader
-        title="Farm management"
-        description="Draw farm boundaries and view crop zones on the map."
-        actions={<Button onClick={() => openForm()} disabled={editLoading || saving}>Create farm</Button>}
+        title="Quản lý trang trại"
+        description="Vẽ ranh giới trang trại và xem các phân khu canh tác trên bản đồ."
+        actions={<Button onClick={() => openForm()} disabled={editLoading || saving}>Tạo trang trại</Button>}
       />
       <ErrorBox message={error} />
       <div className="mb-4 flex gap-2">
         <input
           className="w-full max-w-sm rounded-lg border px-3 py-2 text-sm"
-          placeholder="Search farm..."
+          placeholder="Tìm trang trại..."
           value={search}
           onChange={(e) => { setSearch(e.target.value); setPage(1) }}
         />
@@ -227,33 +227,33 @@ export function FarmsPage() {
       <Card>
       {loading ? (
         <p className="py-4 text-center">
-          Loading farms...
+          Đang tải trang trại...
         </p>
       ) : error && farms.length === 0 ? (
         <div className="py-4 text-center">
           <Button variant="outline" onClick={() => load()}>
-            Retry
+            Thử lại
           </Button>
         </div>
       ) : paged.length === 0 ? (
-        <Empty text="No farms found." />
+        <Empty text="Không tìm thấy trang trại." />
       ) : (
-          <Table headers={['Name', 'Address', 'Area (ha)', 'Coordinates', 'Status', 'Actions']}>
+          <Table headers={['Tên', 'Địa chỉ', 'Diện tích (ha)', 'Tọa độ', 'Trạng thái', 'Thao tác']}>
             {paged.map((farm) => (
               <tr key={farm.id}>
                 <td className="px-3 py-2 font-medium">{farm.name}</td>
                 <td className="px-3 py-2">{farm.address || '—'}</td>
                 <td className="px-3 py-2">{farm.areaHa ?? '—'}</td>
                 <td className="px-3 py-2">{farm.latitude}, {farm.longitude}</td>
-                <td className="px-3 py-2">{farm.isActive === false ? 'Inactive' : 'Active'}</td>
+                <td className="px-3 py-2">{farm.isActive === false ? 'Ngừng hoạt động' : 'Đang hoạt động'}</td>
                 <td className="px-3 py-2 space-x-2">
-                  <button className="text-brand" onClick={() => openDetail(farm)}>View</button>
-                  <button className="text-brand disabled:opacity-50" disabled={editLoading || saving} onClick={() => openEdit(farm.id)}>Edit</button>
+                  <button className="text-brand" onClick={() => openDetail(farm)}>Xem</button>
+                  <button className="text-brand disabled:opacity-50" disabled={editLoading || saving} onClick={() => openEdit(farm.id)}>Chỉnh sửa</button>
                   <button
                     className="text-gray-600"
                     onClick={() => changeStatus(farm)}
                   >
-                    {farm.isActive === false ? 'Activate' : 'Deactivate'}
+                    {farm.isActive === false ? 'Kích hoạt' : 'Ngừng hoạt động'}
                   </button>
                 </td>
               </tr>
@@ -266,11 +266,11 @@ export function FarmsPage() {
             disabled={loading || currentPage <= 1}
             onClick={() => setPage(currentPage - 1)}
           >
-            Prev
+            Trước
           </Button>
 
           <span className="py-2">
-            Page {currentPage} / {totalPages}
+            Trang {currentPage} / {totalPages}
           </span>
 
           <Button
@@ -278,7 +278,7 @@ export function FarmsPage() {
             disabled={loading || currentPage >= totalPages}
             onClick={() => setPage(currentPage + 1)}
           >
-            Next
+            Tiếp
           </Button>
         </div>
       </Card>
@@ -286,7 +286,7 @@ export function FarmsPage() {
       {detailLoading ? (
         <Card className="mt-4">
           <p className="py-4 text-center">
-            Loading farm details...
+            Đang tải thông tin trang trại...
           </p>
         </Card>
       ) : selected ? (
@@ -295,8 +295,8 @@ export function FarmsPage() {
           <p className="mb-3 text-sm text-muted">{[selected.address, selected.areaHa != null ? `${selected.areaHa} ha` : null].filter(Boolean).join(' · ')}</p>
           {!isValidBoundary(farmOutline?.polygon) && (
             <div className="mb-3 flex flex-wrap items-center gap-3 text-sm text-amber-800">
-              <span>This farm needs a boundary before you can draw zones.</span>
-              <Button variant="outline" disabled={editLoading || saving} onClick={() => openEdit(selected.id)}>Add boundary</Button>
+              <span>Cần vẽ ranh giới trang trại trước khi tạo phân khu.</span>
+              <Button variant="outline" disabled={editLoading || saving} onClick={() => openEdit(selected.id)}>Thêm ranh giới</Button>
             </div>
           )}
           <FarmZoneMap
@@ -311,24 +311,24 @@ export function FarmsPage() {
               ...nodePoints,
             ]}
           />
-          <h4 className="mt-4 mb-2 text-sm font-medium">Zones in this farm</h4>
-          {zones.length === 0 ? <Empty text="No zones" /> : zones.map((z) => <p key={z.id} className="text-sm">{z.name} — {z.cropType}</p>)}
+          <h4 className="mt-4 mb-2 text-sm font-medium">Phân khu trong trang trại</h4>
+          {zones.length === 0 ? <Empty text="Chưa có phân khu" /> : zones.map((z) => <p key={z.id} className="text-sm">{z.name} — {z.cropType}</p>)}
         </Card>
       ) : null}
 
-      <Modal open={open} title={editingId ? 'Edit farm' : 'Create farm'} wide onClose={() => { if (!saving) setOpen(false) }}>
+      <Modal open={open} title={editingId ? 'Chỉnh sửa trang trại' : 'Tạo trang trại'} wide onClose={() => { if (!saving) setOpen(false) }}>
         <form className="space-y-4" onSubmit={onSubmit}>
-          <ErrorBox message={formError || (boundary && !validDraft ? 'Draw a valid polygon without crossing edges.' : '')} />
+          <ErrorBox message={formError || (boundary && !validDraft ? 'Vui lòng vẽ ranh giới có các cạnh không giao nhau.' : '')} />
           <div className="grid gap-3 sm:grid-cols-2">
-            <Input label="Name" value={form.name || ''} onChange={e => setForm({ ...form, name: e.target.value })} maxLength={150} required />
-            <Input label="Address" value={form.address || ''} onChange={e => setForm({ ...form, address: e.target.value })} maxLength={255} />
+            <Input label="Tên" value={form.name || ''} onChange={e => setForm({ ...form, name: e.target.value })} maxLength={150} required />
+            <Input label="Địa chỉ" value={form.address || ''} onChange={e => setForm({ ...form, address: e.target.value })} maxLength={255} />
           </div>
-          <Textarea label="Description" value={form.description || ''} onChange={e => setForm({ ...form, description: e.target.value })} />
+          <Textarea label="Mô tả" value={form.description || ''} onChange={e => setForm({ ...form, description: e.target.value })} />
           <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[1fr_1fr_auto]">
-            <Input label="Latitude" type="number" step="any" min={-90} max={90} value={form.latitude ?? ''} onChange={e => setForm({ ...form, latitude: e.target.value === '' ? undefined : e.target.valueAsNumber })} />
-            <Input label="Longitude" type="number" step="any" min={-180} max={180} value={form.longitude ?? ''} onChange={e => setForm({ ...form, longitude: e.target.value === '' ? undefined : e.target.valueAsNumber })} />
+            <Input label="Vĩ độ" type="number" step="any" min={-90} max={90} value={form.latitude ?? ''} onChange={e => setForm({ ...form, latitude: e.target.value === '' ? undefined : e.target.valueAsNumber })} />
+            <Input label="Kinh độ" type="number" step="any" min={-180} max={180} value={form.longitude ?? ''} onChange={e => setForm({ ...form, longitude: e.target.value === '' ? undefined : e.target.valueAsNumber })} />
             <div className="col-span-2 sm:col-span-1">
-              <Button variant="outline" disabled={!location || drawing} onClick={() => { if (location) setDestination({ point: location }) }}>Go to location</Button>
+              <Button variant="outline" disabled={!location || drawing} onClick={() => { if (location) setDestination({ point: location }) }}>Đến vị trí</Button>
             </div>
           </div>
           <FarmZoneMap
@@ -341,16 +341,16 @@ export function FarmsPage() {
             height={340}
           />
           <dl className="flex flex-wrap gap-x-8 gap-y-2 rounded-xl bg-stone-50 px-4 py-3 text-sm">
-            <div><dt className="text-muted">Area (ha)</dt><dd>{hectares?.toFixed(2) ?? '—'}</dd></div>
-            <div><dt className="text-muted">Center to save</dt><dd>{center ? center.map(value => value.toFixed(6)).join(', ') : '—'}</dd></div>
+            <div><dt className="text-muted">Diện tích (ha)</dt><dd>{hectares?.toFixed(2) ?? '—'}</dd></div>
+            <div><dt className="text-muted">Tọa độ tâm sẽ lưu</dt><dd>{center ? center.map(value => value.toFixed(6)).join(', ') : '—'}</dd></div>
           </dl>
-          {hectares === 0 && <p className="text-sm text-amber-800">This boundary rounds to 0.00 ha. Draw a farm boundary of at least 0.005 ha to save it.</p>}
+          {hectares === 0 && <p className="text-sm text-amber-800">Diện tích sau khi làm tròn là 0,00 ha. Hãy vẽ ranh giới có diện tích ít nhất 0,005 ha để lưu.</p>}
           {center && location && (center[0] !== location[0] || center[1] !== location[1]) && (
-            <p className="text-sm text-muted">The selected location is outside the interior. The center to save is calculated from the boundary.</p>
+            <p className="text-sm text-muted">Vị trí đã chọn nằm ngoài ranh giới. Hệ thống sẽ tính tọa độ tâm dựa trên ranh giới đã vẽ.</p>
           )}
           <div className="flex justify-end gap-2">
-            <Button variant="outline" disabled={saving} onClick={() => setOpen(false)}>Cancel</Button>
-            <Button type="submit" disabled={saving || drawing || !validDraft || !hectares}>{saving ? 'Saving...' : 'Save'}</Button>
+            <Button variant="outline" disabled={saving} onClick={() => setOpen(false)}>Hủy</Button>
+            <Button type="submit" disabled={saving || drawing || !validDraft || !hectares}>{saving ? 'Đang lưu...' : 'Lưu'}</Button>
           </div>
         </form>
       </Modal>

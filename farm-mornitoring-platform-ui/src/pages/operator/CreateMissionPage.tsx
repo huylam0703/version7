@@ -91,17 +91,17 @@ export function CreateMissionPage() {
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     if (!form.name.trim()) {
-      setError('Vui lòng nhập tên Mission')
+      setError('Vui lòng nhập tên nhiệm vụ')
       return
     }
 
     if (!form.farmId || !form.uavId || !form.gatewayId) {
-      setError('Vui lòng chọn Farm, UAV và Gateway')
+      setError('Vui lòng chọn trang trại, UAV và bộ thu')
       return
     }
 
     if (form.sensorNodeIds.length === 0) {
-      setError('Vui lòng chọn ít nhất một Sensor Node')
+      setError('Vui lòng chọn ít nhất một nút cảm biến')
       return
     }
 
@@ -114,7 +114,7 @@ export function CreateMissionPage() {
       )
 
       if (invalidNode) {
-        setError(`Sensor Node ${invalidNode.name} chưa có tọa độ`)
+        setError(`Nút cảm biến ${invalidNode.name} chưa có tọa độ`)
         return
       }
 
@@ -138,35 +138,35 @@ export function CreateMissionPage() {
 
   return (
     <div>
-      <PageHeader title="Create collection mission" description="Select farm, nodes, UAV, gateway and waypoints. No direct flight control." />
+      <PageHeader title="Tạo nhiệm vụ thu thập dữ liệu" description="Chọn trang trại, nút cảm biến, UAV, bộ thu và các điểm bay. Trang này dùng để lập kế hoạch thu thập dữ liệu và không điều khiển chuyến bay." />
       <ErrorBox message={error} />
       <form className="grid gap-4 lg:grid-cols-2" onSubmit={onSubmit}>
         <Card className="space-y-3">
-          <Input label="Mission name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
-          <Select label="Farm" value={form.farmId} onChange={(e) => setForm({ ...form, farmId: e.target.value })}>
-            <option value="">Select farm</option>
+          <Input label="Tên nhiệm vụ" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+          <Select label="Trang trại" value={form.farmId} onChange={(e) => setForm({ ...form, farmId: e.target.value })}>
+            <option value="">Chọn trang trại</option>
             {farms.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
           </Select>
           <Select label="UAV" value={form.uavId} onChange={(e) => setForm({ ...form, uavId: e.target.value })}>
-            <option value="">Select UAV</option>
+            <option value="">Chọn UAV</option>
             {uavs.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
           </Select>
-          <Select label="Gateway" value={form.gatewayId} onChange={(e) => setForm({ ...form, gatewayId: e.target.value })}>
-            <option value="">Select gateway</option>
+          <Select label="Bộ thu" value={form.gatewayId} onChange={(e) => setForm({ ...form, gatewayId: e.target.value })}>
+            <option value="">Chọn bộ thu</option>
             {gateways.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
           </Select>
-          <Input label="Scheduled at" type="datetime-local" value={form.scheduledAt} onChange={(e) => setForm({ ...form, scheduledAt: e.target.value })} />
-          <Textarea label="Operational notes" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+          <Input label="Thời gian dự kiến" type="datetime-local" value={form.scheduledAt} onChange={(e) => setForm({ ...form, scheduledAt: e.target.value })} />
+          <Textarea label="Ghi chú vận hành" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
           <div>
-            <p className="mb-2 text-sm font-medium">Sensor nodes / waypoints</p>
+            <p className="mb-2 text-sm font-medium">Nút cảm biến và điểm bay</p>
             <div className="max-h-48 space-y-1 overflow-y-auto rounded-lg border p-2">
               {!form.farmId ? (
                 <p className="text-sm text-gray-500">
-                  Please select a farm first.
+                  Vui lòng chọn trang trại trước.
                 </p>
               ) : nodes.length === 0 ? (
                 <p className="text-sm text-gray-500">
-                  No sensor nodes found for this farm.
+                  Trang trại này chưa có nút cảm biến.
                 </p>
               ) : (
                 nodes.map((n) => (
@@ -182,7 +182,7 @@ export function CreateMissionPage() {
               )}
             </div>
           </div>
-          <Button type="submit">Create mission</Button>
+          <Button type="submit">Tạo nhiệm vụ</Button>
         </Card>
         <MapView points={points} />
       </form>

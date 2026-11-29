@@ -34,10 +34,10 @@ const initialForm: GatewayForm = {
 }
 
 const statusLabels: Record<GatewayStatus, string> = {
-  ready: 'Ready',
-  in_use: 'In use',
-  maintenance: 'Maintenance',
-  retired: 'Retired',
+  ready: 'Sẵn sàng',
+  in_use: 'Đang sử dụng',
+  maintenance: 'Đang bảo trì',
+  retired: 'Đã ngừng sử dụng',
 }
 
 function generateAuthKey() {
@@ -193,12 +193,12 @@ export function GatewaysPage() {
     setFormError('')
 
     if (!form.name?.trim()) {
-      setFormError('Gateway name is required.')
+      setFormError('Vui lòng nhập tên bộ thu.')
       return
     }
 
     if (!editingId && !form.code?.trim()) {
-      setFormError('Gateway UID is required.')
+      setFormError('Vui lòng nhập mã định danh bộ thu.')
       return
     }
 
@@ -210,7 +210,7 @@ export function GatewaysPage() {
         form.storageMb > 2147483647
       )
     ) {
-      setFormError('Storage must be a valid positive integer.')
+      setFormError('Dung lượng lưu trữ phải là số nguyên dương.')
       return
     }
 
@@ -280,11 +280,11 @@ export function GatewaysPage() {
   return (
     <div>
       <PageHeader
-        title="Mobile gateway management"
-        description="Associate a collection gateway with a UAV."
+        title="Quản lý bộ thu di động"
+        description="Quản lý các bộ thu dữ liệu gắn với UAV."
         actions={
           <Button onClick={openCreate}>
-            Add gateway
+            Thêm bộ thu
           </Button>
         }
       />
@@ -294,14 +294,14 @@ export function GatewaysPage() {
       <Card className="mb-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <Select
-            label="Farm"
+            label="Trang trại"
             value={farmId}
             onChange={e => {
               setFarmId(e.target.value)
               setUavId('')
             }}
           >
-            <option value="">All farms</option>
+            <option value="">Tất cả trang trại</option>
 
             {farms.map(f => (
               <option key={f.id} value={f.id}>
@@ -315,7 +315,7 @@ export function GatewaysPage() {
             value={uavId}
             onChange={e => setUavId(e.target.value)}
           >
-            <option value="">All UAVs</option>
+            <option value="">Tất cả UAV</option>
 
             {filterUavs.map(u => (
               <option key={u.id} value={u.id}>
@@ -325,13 +325,13 @@ export function GatewaysPage() {
           </Select>
 
           <Select
-            label="Status"
+            label="Trạng thái"
             value={status}
             onChange={e =>
               setStatus(e.target.value as GatewayStatus | '')
             }
           >
-            <option value="">All statuses</option>
+            <option value="">Tất cả trạng thái</option>
 
             {Object.entries(statusLabels).map(
               ([value, label]) => (
@@ -347,7 +347,7 @@ export function GatewaysPage() {
       <Card>
         {loading ? (
           <p className="py-4 text-center">
-            Loading gateways...
+            Đang tải bộ thu...
           </p>
         ) : error && items.length === 0 ? (
           <div className="py-4 text-center">
@@ -358,23 +358,23 @@ export function GatewaysPage() {
                 void load()
               }}
             >
-              Retry
+              Thử lại
             </Button>
           </div>
         ) : items.length === 0 ? (
-          <Empty text="No gateways found." />
+          <Empty text="Không tìm thấy bộ thu." />
         ) : (
           <Table
             headers={[
-              'Gateway UID',
-              'Name',
-              'Farm',
+              'Mã định danh bộ thu',
+              'Tên',
+              'Trang trại',
               'UAV',
-              'Hardware',
-              'Firmware',
-              'Storage',
-              'Status',
-              'Actions',
+              'Phần cứng',
+              'Phần mềm thiết bị',
+              'Dung lượng',
+              'Trạng thái',
+              'Thao tác',
             ]}
           >
             {items.map(g => {
@@ -402,7 +402,7 @@ export function GatewaysPage() {
 
                   <td className="px-3 py-2">
                     {linkedUav?.name ||
-                      (g.uavId ? g.uavId : 'Not linked')}
+                      (g.uavId ? g.uavId : 'Chưa liên kết')}
                   </td>
 
                   <td className="px-3 py-2">
@@ -430,7 +430,7 @@ export function GatewaysPage() {
                       className="text-brand"
                       onClick={() => openEdit(g.id)}
                     >
-                      Edit
+                      Chỉnh sửa
                     </button>
                   </td>
                 </tr>
@@ -442,7 +442,7 @@ export function GatewaysPage() {
 
       <Modal
         open={open}
-        title={editingId ? 'Edit gateway' : 'Add gateway'}
+        title={editingId ? 'Chỉnh sửa bộ thu' : 'Thêm bộ thu'}
         onClose={() => {
           if (!saving) setOpen(false)
         }}
@@ -452,13 +452,13 @@ export function GatewaysPage() {
 
           {isBusy && (
             <div className="rounded-lg bg-yellow-50 p-3 text-sm text-yellow-800">
-              This gateway is currently being used in a mission.
-              UAV assignment and status cannot be changed.
+              Bộ thu này đang được sử dụng trong một nhiệm vụ.
+              Không thể thay đổi UAV liên kết hoặc trạng thái trong lúc này.
             </div>
           )}
 
           <Input
-            label="Gateway UID"
+            label="Mã định danh bộ thu"
             value={form.code || ''}
             maxLength={50}
             disabled={!!editingId}
@@ -472,7 +472,7 @@ export function GatewaysPage() {
           />
 
           <Input
-            label="Name"
+            label="Tên"
             value={form.name || ''}
             maxLength={100}
             onChange={e =>
@@ -485,7 +485,7 @@ export function GatewaysPage() {
           />
 
           <Select
-            label="Farm"
+            label="Trang trại"
             value={formFarmId}
             disabled={isBusy}
             onChange={e => {
@@ -496,7 +496,7 @@ export function GatewaysPage() {
               })
             }}
           >
-            <option value="">All farms</option>
+            <option value="">Tất cả trang trại</option>
 
             {farms.map(f => (
               <option key={f.id} value={f.id}>
@@ -516,7 +516,7 @@ export function GatewaysPage() {
               })
             }
           >
-            <option value="">Not linked</option>
+            <option value="">Chưa liên kết</option>
 
             {formUavs.map(u => (
               <option key={u.id} value={u.id}>
@@ -526,7 +526,7 @@ export function GatewaysPage() {
           </Select>
 
           <Input
-            label="Hardware model"
+            label="Mẫu phần cứng"
             value={form.hwModel || ''}
             maxLength={100}
             onChange={e =>
@@ -538,7 +538,7 @@ export function GatewaysPage() {
           />
 
           <Input
-            label="Firmware version"
+            label="Phiên bản phần mềm thiết bị"
             value={form.firmwareVer || ''}
             maxLength={20}
             onChange={e =>
@@ -550,7 +550,7 @@ export function GatewaysPage() {
           />
 
           <Input
-            label="Storage (MB)"
+            label="Dung lượng (MB)"
             type="number"
             min={1}
             max={2147483647}
@@ -569,7 +569,7 @@ export function GatewaysPage() {
 
           {editingId && (
             <Select
-              label="Status"
+              label="Trạng thái"
               value={form.status || 'ready'}
               disabled={isBusy}
               onChange={e =>
@@ -579,12 +579,12 @@ export function GatewaysPage() {
                 })
               }
             >
-              <option value="ready">Ready</option>
-              <option value="maintenance">Maintenance</option>
-              <option value="retired">Retired</option>
+              <option value="ready">Sẵn sàng</option>
+              <option value="maintenance">Đang bảo trì</option>
+              <option value="retired">Đã ngừng sử dụng</option>
 
               {isBusy && (
-                <option value="in_use">In use</option>
+                <option value="in_use">Đang sử dụng</option>
               )}
             </Select>
           )}
@@ -592,7 +592,7 @@ export function GatewaysPage() {
           {!editingId && (
             <div>
               <Input
-                label="Authentication key"
+                label="Khóa xác thực"
                 value={form.authKey || ''}
                 minLength={16}
                 maxLength={72}
@@ -616,7 +616,7 @@ export function GatewaysPage() {
                     })
                   }
                 >
-                  Generate new key
+                  Tạo khóa mới
                 </button>
 
                 <button
@@ -629,17 +629,17 @@ export function GatewaysPage() {
                       )
                     } catch {
                       setFormError(
-                        'Unable to copy authentication key.'
+                        'Không thể sao chép khóa xác thực.'
                       )
                     }
                   }}
                 >
-                  Copy key
+                  Sao chép khóa
                 </button>
               </div>
 
               <p className="mt-2 text-xs text-gray-500">
-                Save this key securely before registering
+                Lưu khóa này ở nơi an toàn trước khi đăng ký
                 the gateway. It will not be displayed again.
               </p>
             </div>
@@ -651,11 +651,11 @@ export function GatewaysPage() {
               disabled={saving}
               onClick={() => setOpen(false)}
             >
-              Cancel
+              Hủy
             </Button>
 
             <Button type="submit" disabled={saving}>
-              {saving ? 'Saving...' : 'Save'}
+              {saving ? 'Đang lưu...' : 'Lưu'}
             </Button>
           </div>
         </form>

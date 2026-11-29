@@ -17,6 +17,22 @@ import {
 } from '../../components/Ui'
 import { MapView } from '../../components/MapView'
 
+const missionLogStatusLabels: Partial<Record<string, string>> = {
+  DRAFT: 'Bản nháp',
+  PLANNED: 'Đã lên lịch',
+  RUNNING: 'Đang thực hiện',
+  IN_PROGRESS: 'Đang thực hiện',
+  PAUSED: 'Tạm dừng',
+  COMPLETED: 'Đã hoàn thành',
+  PARTIAL: 'Hoàn thành một phần',
+  FAILED: 'Thất bại',
+  CANCELLED: 'Đã hủy',
+}
+
+function missionLogStatus(status: string | null) {
+  return status ? missionLogStatusLabels[status.toUpperCase()] ?? status : '—'
+}
+
 export function MissionMonitorPage() {
   const { id } = useParams()
   const [mission, setMission] = useState<Mission | null>(null)
@@ -81,29 +97,29 @@ export function MissionMonitorPage() {
 
   return (
     <div>
-      <PageHeader title={mission?.name || 'Mission monitoring'} description="Telemetry is shown only when the backend sends it." />
+      <PageHeader title={mission?.name || 'Theo dõi nhiệm vụ'} description="Dữ liệu từ UAV sẽ xuất hiện khi hệ thống nhận được." />
       <ErrorBox message={error} />
       <div className="grid gap-3 sm:grid-cols-4">
         <div className="rounded-xl border bg-white p-4">
-          <p className="text-sm text-gray-500">Status</p>
+          <p className="text-sm text-gray-500">Trạng thái</p>
           <div className="mt-2">{missionBadge(mission?.status)}</div>
         </div>
-        <StatCard label="Battery" value={mission?.batteryPercent != null ? `${mission.batteryPercent}%` : 'No telemetry'} />
+        <StatCard label="Pin" value={mission?.batteryPercent != null ? `${mission.batteryPercent}%` : 'Chưa có dữ liệu'} />
         <StatCard
-          label="Waypoint progress"
+          label="Tiến độ qua các điểm bay"
           value={
             progress
               ? `${progress.reachedWaypoints}/${progress.totalWaypoints}`
-              : 'No progress'
+              : 'Chưa có dữ liệu tiến độ'
           }
         />
 
         <StatCard
-          label="Collection progress"
+          label="Tiến độ thu thập dữ liệu"
           value={
             progress
               ? `${progress.progressPercent}%`
-              : 'No progress'
+              : 'Chưa có dữ liệu tiến độ'
           }
         />
       </div>
@@ -112,18 +128,18 @@ export function MissionMonitorPage() {
           <MapView center={[mission.latitude, mission.longitude]} points={[{ id: mission.id, lat: mission.latitude, lng: mission.longitude, popup: mission.name }]} />
         ) : (
           <Card>
-            <p className="text-sm text-gray-500">No live UAV location yet. The map appears when telemetry is available.</p>
+            <p className="text-sm text-gray-500">Bản đồ sẽ hiển thị khi hệ thống nhận được vị trí của UAV.</p>
           </Card>
         )}
         <Card className="space-y-3">
-          <p className="font-medium">Mission actions</p>
+          <p className="font-medium">Thao tác với nhiệm vụ</p>
 
           {mission?.status === 'planned' && (
             <Button
               onClick={startMission}
               disabled={actionLoading}
             >
-              {actionLoading ? 'Processing...' : 'Start mission'}
+              {actionLoading ? 'Đang xử lý...' : 'Bắt đầu nhiệm vụ'}
             </Button>
           )}
 
@@ -133,36 +149,36 @@ export function MissionMonitorPage() {
               onClick={cancelMission}
               disabled={actionLoading}
             >
-              {actionLoading ? 'Processing...' : 'Cancel mission'}
+              {actionLoading ? 'Đang xử lý...' : 'Hủy nhiệm vụ'}
             </Button>
           )}
 
           {mission?.status !== 'planned' &&
             mission?.status !== 'inProgress' && (
               <p className="text-sm text-gray-500">
-                No actions available for this mission status.
+                Không có thao tác khả dụng ở trạng thái hiện tại.
               </p>
             )}
         </Card>
       </div>
       <div className="mt-4">
         <Card className="space-y-3">
-          <h3 className="font-medium">Mission status history</h3>
+          <h3 className="font-medium">Lịch sử trạng thái nhiệm vụ</h3>
 
           {statusLogs.length === 0 ? (
             <p className="text-sm text-gray-500">
-              No status history available.
+              Chưa có lịch sử trạng thái.
             </p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b text-left">
-                    <th className="px-3 py-2">Old status</th>
-                    <th className="px-3 py-2">New status</th>
-                    <th className="px-3 py-2">Source</th>
-                    <th className="px-3 py-2">Note</th>
-                    <th className="px-3 py-2">Time</th>
+                    <th className="px-3 py-2">Trạng thái trước</th>
+                    <th className="px-3 py-2">Trạng thái mới</th>
+                    <th className="px-3 py-2">Nguồn</th>
+                    <th className="px-3 py-2">Ghi chú</th>
+                    <th className="px-3 py-2">Thời gian</th>
                   </tr>
                 </thead>
 
@@ -170,10 +186,10 @@ export function MissionMonitorPage() {
                   {statusLogs.map((log) => (
                     <tr key={log.logId} className="border-b">
                       <td className="px-3 py-2">
-                        {log.oldStatus || '—'}
+                        {missionLogStatus(log.oldStatus)}
                       </td>
                       <td className="px-3 py-2">
-                        {log.newStatus}
+                        {missionLogStatus(log.newStatus)}
                       </td>
                       <td className="px-3 py-2">
                         {log.source || '—'}
@@ -183,7 +199,7 @@ export function MissionMonitorPage() {
                       </td>
                       <td className="px-3 py-2">
                         {log.createdAt
-                          ? new Date(log.createdAt).toLocaleString()
+                          ? new Date(log.createdAt).toLocaleString('vi-VN')
                           : '—'}
                       </td>
                     </tr>

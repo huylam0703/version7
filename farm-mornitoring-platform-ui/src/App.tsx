@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider, homePathByRole, useAuth } from './AuthContext'
 import { AppLayout, RoleRoute } from './components/Layout'
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
 import { LoginPage } from './pages/LoginPage'
 import { DashboardPage } from './pages/admin/DashboardPage'
 import { FarmsPage } from './pages/admin/FarmsPage'
@@ -49,6 +50,7 @@ export default function App() {
         <ForbiddenListener />
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route element={<AppLayout />}>
             <Route path="/" element={<HomeRedirect />} />
             <Route path="/dashboard" element={<Admin><DashboardPage /></Admin>} />
