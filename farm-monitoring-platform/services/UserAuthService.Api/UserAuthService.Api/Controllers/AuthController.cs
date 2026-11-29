@@ -6,6 +6,7 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
+using UserAuthService.Application;
 using UserAuthService.Application.Commands.Auth;
 
 namespace UserAuthService.Api.Controllers
@@ -30,7 +31,16 @@ namespace UserAuthService.Api.Controllers
         public async Task<IActionResult> LoginAsync([FromBody] LoginCommand command, CancellationToken ct)
         {
             var result = await _mediator.Send(command, ct);
-            return result.ToActionResult(message: "Đăng nhập thành công.");
+
+            var response = result.ToActionResult(
+                message: "Đăng nhập thành công.");
+
+            if (result.IsFailure && result.Error!.Code == UserAuthErrors.TooManyLoginAttempts && response is ObjectResult objectResult)
+            {
+                objectResult.StatusCode = StatusCodes.Status429TooManyRequests;
+            }
+
+            return response;
         }
 
         /// <summary>
@@ -59,6 +69,41 @@ namespace UserAuthService.Api.Controllers
         {
             var result = await _mediator.Send(command, ct);
             return result.ToActionResult(message: "Đăng xuất thành công.");
+        }
+
+
+        /// <summary>
+        /// Yêu cầu OTP đặt lại mật khẩu.
+        /// </summary>
+        /// <param name="command"></param>
+        /// <param name="ct"></param>
+        /// <returns></returns>
+        [HttpPost("forgot-password")]
+        [AllowAnonymous]
+        public async Task<IActionResult> ForgotPasswordAsync([FromBody] RequestResetPasswordCommand command, CancellationToken ct)
+        {
+            var result = await _mediator.Send(command, ct);
+            var response = result.ToActionResult(message: "Nếu tài khoản tồn tại, một mã xác minh sẽ được gửi đi.");
+
+            if (result.IsFailure && result.Error!.Code == UserAuthErrors.ResetCooldown && response is ObjectResult objectResult)
+            {
+                objectResult.StatusCode = StatusCodes.Status429TooManyRequests;
+            }
+            return response;
+        }
+
+        /// <summary>
+        /// Xác thực OTP và đặt lại mật khẩu
+        /// </summary>
+        /// <param name="command"></param>
+        /// <param name="ct"></param>
+        /// <returns></returns>
+        [HttpPost("reset-password")]
+        [AllowAnonymous]
+        public async Task<IActionResult> ResetPasswordAsync([FromBody] ConfirmResetPasswordCommand command, CancellationToken ct)
+        {
+            var result = await _mediator.Send(command, ct);
+            return result.ToActionResult(message: "Mật khẩu mới đã được gửi đến email của bạn.");
         }
         #endregion
     }

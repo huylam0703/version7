@@ -32,7 +32,8 @@ public static class UserCommand
                 Phone = @pPhone, 
                 RoleId = @pRoleId, 
                 UpdatedAt = SYSUTCDATETIME()
-        WHERE   UserId = @pUserId";
+        WHERE   UserId = @pUserId
+    ";
 
     /// <summary>
     /// Cập nhật trạng thái
@@ -41,5 +42,17 @@ public static class UserCommand
         UPDATE  UA_Users
         SET     Status = @pStatus, 
                 UpdatedAt = SYSUTCDATETIME()
-        WHERE   UserId = @pUserId";
+        WHERE   UserId = @pUserId
+    ";
+
+    /// <summary>
+    /// Cập nhật mật khẩu và salt
+    /// </summary>
+    public const string ResetPassword = @"
+        UPDATE  UA_Users
+        SET     PasswordHash = @pPasswordHash,
+                HashSalt = @pHashSalt,
+                UpdatedAt = SYSUTCDATETIME()
+        WHERE   UserId = @pUserId
+    ";
 }

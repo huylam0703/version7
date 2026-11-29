@@ -226,6 +226,36 @@ public class UserService : IUserService
         await _query.ExecuteAsync(ConnectionString, UserCommand.UpdateUser, parameters);
     }
 
+    /// <summary>
+    /// 
+    /// </summary>
+    /// <param name="userId"></param>
+    /// <param name="newPassword"></param>
+    /// <returns></returns>
+    /// <exception cref="InvalidOperationException"></exception>
+    public async Task ResetPasswordAsync(Guid userId, string newPassword)
+    {
+        var hashSalt = _hash.GenerateSalt();
+        var saltBase64 = Convert.ToBase64String(hashSalt);
+        var passwordHash = _hash.HashPassword(newPassword, hashSalt);
+
+        var parameters = new DynamicParameters();
+        parameters.Add("@pUserId", userId, DbType.Guid,ParameterDirection.Input);
+        parameters.Add("@pPasswordHash", passwordHash, DbType.AnsiString, ParameterDirection.Input, 255);
+        parameters.Add("@pHashSalt", saltBase64, DbType.AnsiString, ParameterDirection.Input, 255);
+
+        var affectedRows = await _query.ExecuteAsync(
+            ConnectionString,
+            UserCommand.ResetPassword,
+            parameters
+        );
+
+        if (affectedRows != 1)
+        {
+            throw new InvalidOperationException("Không thể cập nhật mật khẩu người dùng.");
+        }
+    }
+
     //public async Task UpdateInfoAsync(Guid userId, string fullName, string? phone, string password, string hashSalt)
     //{
 

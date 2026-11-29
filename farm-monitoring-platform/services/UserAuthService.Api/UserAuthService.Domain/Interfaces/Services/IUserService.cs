@@ -99,5 +99,13 @@ namespace UserAuthService.Domain.Interfaces.Services
         /// <param name="status"></param>
         /// <returns></returns>
         Task SetStatusAsync(Guid userId, string status);
+
+        /// <summary>
+        /// 
+        /// </summary>
+        /// <param name="userId"></param>
+        /// <param name="newPassword"></param>
+        /// <returns></returns>
+        Task ResetPasswordAsync(Guid userId, string newPassword);
     }
 }

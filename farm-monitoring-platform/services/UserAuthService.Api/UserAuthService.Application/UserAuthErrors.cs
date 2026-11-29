@@ -58,4 +58,16 @@ public static class UserAuthErrors
     /// 
     /// </summary>
     public const string ClientNotFound = "CLIENT_NOT_FOUND";
+    /// <summary>
+    /// 
+    /// </summary>
+    public const string TooManyLoginAttempts = "TOO_MANY_LOGIN_ATTEMPTS";
+    /// <summary>
+    /// 
+    /// </summary>
+    public const string InvalidResetOtp = "INVALID_RESET_OTP";
+    /// <summary>
+    /// 
+    /// </summary>
+    public const string ResetCooldown = "RESET_COOLDOWN";
 }

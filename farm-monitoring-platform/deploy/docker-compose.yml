@@ -68,8 +68,18 @@ services:
       args:
         PROJECT_PATH: services/UserAuthService.Api/UserAuthService.Api/UserAuthService.Api.csproj
         DLL_NAME: UserAuthService.Api.dll
-    depends_on: *wait-db
+    depends_on: 
+      <<: *wait-db
+      redis:
+        condition: service_healthy
     environment:
+      Redis__ConnectionString: "redis:6379,password=${REDIS_PASSWORD},abortConnect=false"
+      ResetOtp__Secret: "${RESET_OTP_SECRET}"
+      Email__Host: "smtp.gmail.com"
+      Email__Port: "587"
+      Email__From: "${NOTIFICATION_SMTP_FROM}"
+      Email__Username: "${NOTIFICATION_SMTP_FROM}"
+      Email__Password: "${NOTIFICATION_SMTP_PASSWORD}"
       ASPNETCORE_ENVIRONMENT: Development
       CoreAppSetting__ConnectionStringSetting__UserAuthService: "Server=sqlserver;Database=user_auth_db;User Id=sa;Password=${MSSQL_SA_PASSWORD};MultipleActiveResultSets=true;TrustServerCertificate=True"
     volumes: ["../keys:/app/keys:ro"]

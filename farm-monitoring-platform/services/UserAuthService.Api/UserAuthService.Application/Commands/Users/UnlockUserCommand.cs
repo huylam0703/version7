@@ -32,10 +32,17 @@ namespace UserAuthService.Application.Commands.Users
         /// <summary>
         /// 
         /// </summary>
-        /// <param name="users"></param>
-        public UnlockUserCommandHandler(IUserService users)
+        private readonly ILoginRateLimitService _loginRateLimitService;
+
+        /// <summary>
+        /// 
+        /// </summary>
+        /// <param name="usersSerivce"></param>
+        /// <param name="loginRateLimitService"></param>
+        public UnlockUserCommandHandler(IUserService usersSerivce, ILoginRateLimitService loginRateLimitService)
         {
-            _userService = users;
+            _userService = usersSerivce;
+            _loginRateLimitService = loginRateLimitService;
         }
 
         /// <summary>
@@ -47,12 +54,20 @@ namespace UserAuthService.Application.Commands.Users
         public async Task<Result<GetUserDto>> Handle(UnlockUserCommand request, CancellationToken cancellationToken)
         {
             var user = await _userService.GetByIdAsync(request.UserId);
-            if (user is null)
-                return Error.NotFound(UserAuthErrors.UserNotFound, "Không tìm thấy người dùng.");
 
+            if (user is null)
+            {
+                return Error.NotFound(UserAuthErrors.UserNotFound, "Không tìm thấy người dùng.");
+            }
+
+            // Xóa toàn bộ trạng thái khóa trong Redis.
+            await _loginRateLimitService.ClearAsync(user.Email);
+
+            // Mở khóa tài khoản trong SQL Server.
             await _userService.SetStatusAsync(user.UserId, UserStatus.Active);
 
             user.Status = UserStatus.Active;
+
             return UserMapper.ToDto(user);
         }
     }

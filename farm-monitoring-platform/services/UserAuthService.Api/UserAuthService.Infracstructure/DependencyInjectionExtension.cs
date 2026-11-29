@@ -5,14 +5,19 @@ using System.Text;
 using Farm.BuildingBlocks.Abstractions;
 
 using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+
+using StackExchange.Redis;
 
 using UserAuthService.Domain.Interfaces.Services;
 using UserAuthService.Domain.Interfaces.Utilities;
 using UserAuthService.Domain.Settings;
 using UserAuthService.Infracstructure.Database;
 using UserAuthService.Infracstructure.Services;
+using UserAuthService.Infracstructure.Services.EmailService;
+using UserAuthService.Infracstructure.Services.RedisService;
 using UserAuthService.Infracstructure.Services.UserService;
 using UserAuthService.Infracstructure.Ultilities;
 
@@ -38,12 +43,27 @@ public static class DependencyInjectionExtension
         services.AddSingleton<IServiceClientStore, ConfigServiceClientStore>();
         services.AddSingleton<IRefreshTokenService, RefreshTokenService>();
         services.AddSingleton<ISimulatorClientService, SimulatorClientService>();
+        services.AddSingleton<ILoginRateLimitService, LoginRateLimitService>();
+        services.AddSingleton<IResetOtpService, ResetOtpService>();
 
         services.AddScoped<DbInitializer>();
         services.AddScoped<IUserService, UserService>();
         services.AddScoped<IUnitOfWork, NoOpUnitOfWork>();
+        services.AddScoped<IAuthEmailService, AuthEmailService>();
 
 
+        services.AddSingleton<IConnectionMultiplexer>(sp =>
+        {
+            var configuration =
+                sp.GetRequiredService<IConfiguration>();
+
+            var connectionString =
+                configuration["Redis:ConnectionString"]
+                ?? throw new InvalidOperationException(
+                    "Redis connection string is missing.");
+
+            return ConnectionMultiplexer.Connect(connectionString);
+        });
         return services;
     }
 
