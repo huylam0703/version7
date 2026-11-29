@@ -1,0 +1,16 @@
+$kind: collection
+description: Task 15. Chạy 6 request trong thư mục Quy trình bàn giao theo thứ tự. Điền email, password và nodeId bằng dữ liệu test.
+variables:
+  auth_base: http://localhost:8081
+  alerts_base: http://localhost:5000/api/v1
+  email: ""
+  password: ""
+  nodeId: ""
+  accessToken: ""
+  alertId: ""
+auth:
+  - id: 5990999e-134f-48d6-bce2-5a55a94b808c
+    type: bearer
+    name: bearer auth
+    credentials:
+      token: "{{accessToken}}"

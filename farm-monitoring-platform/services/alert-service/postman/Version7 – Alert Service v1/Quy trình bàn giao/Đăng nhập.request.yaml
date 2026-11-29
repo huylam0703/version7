@@ -1,0 +1,28 @@
+$kind: http-request
+url: "{{auth_base}}/api/v1/auth/login"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{email}}",
+      "password": "{{password}}"
+    }
+auth:
+  type: noauth
+scripts:
+  - type: beforeRequest
+    code: pm.collectionVariables.unset('accessToken');
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('HTTP 200', () => pm.response.to.have.status(200));
+      if (pm.response.code === 200) {
+      const result = pm.response.json().result;
+      pm.test('Có access token', () => pm.expect(result.accessToken).to.be.a('string').and.not.be.empty);
+      if (result.accessToken) pm.collectionVariables.set('accessToken', result.accessToken);
+      }
+    language: text/javascript
+order: 1000

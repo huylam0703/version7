@@ -1,0 +1,12 @@
+$kind: http-request
+url: "{{alerts_base}}/alerts/{{alertId}}/resolve"
+method: PATCH
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('HTTP 200', () => pm.response.to.have.status(200));
+      if (pm.response.code === 200) {
+      pm.test('Trạng thái RESOLVED', () => pm.expect(pm.response.json().result.status).to.eql('RESOLVED'));
+      }
+    language: text/javascript
+order: 5000
