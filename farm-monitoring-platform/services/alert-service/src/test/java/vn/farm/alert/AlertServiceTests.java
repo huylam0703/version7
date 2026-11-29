@@ -86,11 +86,11 @@ class AlertServiceTests {
     void onlyAllowsNewToAcknowledgedToResolved() {
         UUID id = UUID.randomUUID();
         var alert = Alert.builder().id(id).status(AlertStatus.NEW).build();
-        when(repository.findById(id)).thenReturn(Optional.of(alert));
+        when(repository.findForUpdateById(id)).thenReturn(Optional.of(alert));
         when(repository.save(alert)).thenReturn(alert);
 
         var earlyResolve = assertThrows(BusinessException.class, () -> service.resolveAlert(id));
-        assertEquals("INVALID_STATUS_TRANSITION", earlyResolve.getCode());
+            assertEquals("INVALID_STATUS_TRANSITION", earlyResolve.getCode());
         assertEquals(AlertStatus.NEW, alert.getStatus());
         assertEquals(AlertStatus.ACKNOWLEDGED, service.acknowledgeAlert(id).getStatus());
         assertEquals(AlertStatus.RESOLVED, service.resolveAlert(id).getStatus());

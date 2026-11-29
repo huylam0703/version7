@@ -24,6 +24,9 @@ public class Alert {
 
     private UUID missionId;
 
+    @Column(length = 100)
+    private String sensorCode;
+
     @Column(length = 50, nullable = false)
     private String alertType;
 

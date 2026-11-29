@@ -333,6 +333,33 @@ class AlertApiIntegrationTests {
         assertEquals(AlertSeverity.HIGH, alert.getSeverity());
     }
 
+    @Test
+    void aggregatesActiveSensorAlertsAndDoesNotReopenOnRedelivery() {
+        UUID nodeId = UUID.randomUUID();
+        var first = reading(nodeId, 45.0);
+        var suppressed = reading(nodeId, 46.0);
+
+        readings.handleReadingsSynced(first);
+        assertEquals(1, repository.count());
+        assertEquals(1, outbox.count());
+
+        UUID alertId = repository.findAll().getFirst().getId();
+        alertService.acknowledgeAlert(alertId);
+
+        readings.handleReadingsSynced(suppressed);
+        assertEquals(1, repository.count());
+        assertEquals(1, outbox.count());
+
+        alertService.resolveAlert(alertId);
+        readings.handleReadingsSynced(suppressed);
+        assertEquals(1, repository.count());
+        assertEquals(1, outbox.count());
+
+        readings.handleReadingsSynced(reading(nodeId, 47.0));
+        assertEquals(2, repository.count());
+        assertEquals(2, outbox.count());
+    }
+
     private static EventEnvelope<ReadingsSyncedPayload> reading(UUID nodeId, double temperature) {
         Instant measuredAt = Instant.now();
         var data = new ReadingsSyncedPayload(UUID.randomUUID(), nodeId, null, null, null, null,

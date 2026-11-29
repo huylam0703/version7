@@ -1,8 +1,12 @@
 package vn.farm.alert.service;
 
 import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,6 +22,7 @@ import vn.farm.alert.outbox.AlertOutboxService;
 import vn.farm.alert.repository.AlertRepository;
 import vn.farm.alert.validation.AlertValidator;
 import vn.farm.core.BusinessException;
+import vn.farm.alert.entity.ProcessedSensorAlertReading;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -35,8 +40,38 @@ public class AlertService {
     private final AlertValidator alertValidator;
     private final AlertOutboxService alertOutboxService;
 
+    @PersistenceContext
+    private EntityManager entityManager;
+
     @Transactional(isolation = Isolation.SERIALIZABLE)
     public AlertResponse createAlert(CreateAlertRequest request) {
+        return createAlert(request, null);
+    }
+
+    @Transactional(isolation = Isolation.SERIALIZABLE)
+    public Optional<AlertResponse> createSensorAlert(
+            CreateAlertRequest request, String sensorCode) {
+
+        UUID readingId = request.getReadingId();
+
+        if (alertRepository.existsByReadingId(readingId)
+                || entityManager.find(ProcessedSensorAlertReading.class, readingId) != null) {
+            return Optional.empty();
+        }
+
+        if (alertRepository.existsByNodeIdAndSensorCodeAndAlertTypeAndStatusIn(
+                request.getNodeId(),
+                sensorCode,
+                request.getAlertType(),
+                List.of(AlertStatus.NEW, AlertStatus.ACKNOWLEDGED))) {
+            entityManager.persist(new ProcessedSensorAlertReading(readingId));
+            return Optional.empty();
+        }
+
+        return Optional.of(createAlert(request, sensorCode));
+    }
+
+    private AlertResponse createAlert(CreateAlertRequest request, String sensorCode) {
         alertValidator.validateCreate(
                 request.getNodeId(),
                 request.getMissionId(),
@@ -67,10 +102,13 @@ public class AlertService {
 
         Alert alert = alertMapper.toAlert(request);
         alert.setStatus(AlertStatus.NEW);
+
         alert.setCreatedAt(Instant.now());
 
 // Task 8: Lưu ID bản ghi cảm biến tạo ra Alert
 // Alert thủ công vẫn có readingId = null
+
+        alert.setSensorCode(sensorCode);
         alert.setReadingId(request.getReadingId());
 
         Alert savedAlert = alertRepository.save(alert);

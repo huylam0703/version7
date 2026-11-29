@@ -10,13 +10,7 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-          jwk-set-uri: ${AUTH_JWKS_URI:http://localhost:8081/.well-known/jwks.json}
-
-  security:
-    oauth2:
-      resourceserver:
-        jwt:
-          jwk-set-uri: ${JWT_JWK_SET_URI:http://localhost:8081/.well-known/jwks.json}
+          jwk-set-uri: "${AUTH_JWKS_URI:${JWT_JWK_SET_URI:http://localhost:8081/.well-known/jwks.json}}"
 
 
   rabbitmq:

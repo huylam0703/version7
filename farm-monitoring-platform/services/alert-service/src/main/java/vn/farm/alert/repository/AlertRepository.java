@@ -15,6 +15,7 @@ import vn.farm.alert.entity.AlertStatus;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.Collection;
 
 public interface AlertRepository
         extends JpaRepository<Alert, UUID>, JpaSpecificationExecutor<Alert> {
@@ -32,10 +33,18 @@ public interface AlertRepository
 
     boolean existsByReadingId(UUID readingId);
 
+
     List<Alert> findTop50ByNotificationPendingTrueOrderByCreatedAtAsc();
 
     @Transactional
     @Modifying
     @Query("update Alert a set a.notificationPending = false where a.id = :id")
     void markNotificationPublished(UUID id);
+
+    boolean existsByNodeIdAndSensorCodeAndAlertTypeAndStatusIn(
+            UUID nodeId,
+            String sensorCode,
+            String alertType,
+            Collection<AlertStatus> statuses
+    );
 }
