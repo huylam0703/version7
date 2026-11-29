@@ -62,7 +62,7 @@ export default function App() {
             <Route path="/reports" element={<Admin><ReportsPage /></Admin>} />
             <Route path="/users" element={<Admin><UsersPage /></Admin>} />
             <Route path="/operator" element={<Operator><OperatorDashboardPage /></Operator>} />
-            <Route path="/nodes" element={<Operator><NodesPage /></Operator>} />
+            <Route path="/nodes" element={<RoleRoute roles={['ADMIN', 'OPERATOR']}><NodesPage /></RoleRoute>} />
             <Route path="/uavs" element={<Operator><UavsPage /></Operator>} />
             <Route path="/gateways" element={<Operator><GatewaysPage /></Operator>} />
             <Route path="/missions" element={<Operator><MissionsPage /></Operator>} />

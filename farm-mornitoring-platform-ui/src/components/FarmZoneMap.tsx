@@ -10,6 +10,12 @@ import { defaultFarmMapCenter, leafletRings, readBoundary, type Coordinates } fr
 import { Button } from './Ui'
 
 const pin = L.icon({ iconUrl: markerIcon, shadowUrl: markerShadow, iconSize: [25, 41], iconAnchor: [12, 41] })
+const nodeLocationPin = L.divIcon({
+  className: '',
+  html: '<span style="display:block;width:20px;height:20px;border:3px solid white;border-radius:50%;background:#16a34a;box-shadow:0 1px 5px #0008"></span>',
+  iconSize: [20, 20],
+  iconAnchor: [10, 10],
+})
 const farmStyle = { color: '#f59e0b', fillOpacity: 0.08, weight: 3 }
 const zoneStyle = { color: '#38bdf8', fillOpacity: 0.16, weight: 2 }
 const draftStyle = { color: '#34d399', fillOpacity: 0.25, weight: 3 }
@@ -58,9 +64,10 @@ function BaseLayers({ onSatelliteError }: { onSatelliteError: (failed: boolean) 
 }
 
 function Viewport({
-  fit, destination,
-}: { fit?: string; destination?: { point: Coordinates } }) {
+  fit, destination, invalidate,
+}: { fit?: string; destination?: { point: Coordinates }; invalidate?: boolean }) {
   const map = useMap()
+  const destinationKey = destination?.point.join(',')
 
   useEffect(() => {
     if (!fit) return
@@ -69,8 +76,14 @@ function Viewport({
   }, [map, fit])
 
   useEffect(() => {
-    if (destination) map.flyTo(destination.point, Math.max(map.getZoom(), 17))
-  }, [map, destination])
+    if (!destinationKey) return
+    const [lat, lng] = destinationKey.split(',').map(Number)
+    map.flyTo([lat, lng], Math.max(map.getZoom(), 17))
+  }, [map, destinationKey])
+
+  useEffect(() => {
+    if (invalidate) window.setTimeout(() => map.invalidateSize(), 0)
+  }, [invalidate, map])
 
   return null
 }
@@ -146,8 +159,21 @@ function DrawingTools({ editor, onPoint, onDrawing }: {
   return null
 }
 
+function NodeLocationMarker({ point, onChange }: {
+  point?: Coordinates
+  onChange?: (point: Coordinates) => void
+}) {
+  if (!point || !onChange) return null
+  return <Marker position={point} icon={nodeLocationPin} draggable eventHandlers={{ dragend: event => {
+    const marker = event.target as L.Marker
+    const location = marker.getLatLng()
+    onChange([location.lat, L.Util.wrapNum(location.lng, [-180, 180], true)])
+  } }} />
+}
+
 export function FarmZoneMap({
-  center, fitBoundary, fitPoints, points = [], farm, zones = [], editor, onPickCenter, destination, height = 420,
+  center, fitBoundary, fitPoints, points = [], farm, zones = [], editor, onPickCenter, destination,
+  selectedZoneId, nodeLocation, onNodeLocationChange, height = 420,
 }: {
   center: Coordinates
   fitBoundary?: GeoPolygon
@@ -158,6 +184,9 @@ export function FarmZoneMap({
   editor?: BoundaryEditor
   onPickCenter?: (point: Coordinates) => void
   destination?: { point: Coordinates }
+  selectedZoneId?: string
+  nodeLocation?: Coordinates
+  onNodeLocationChange?: (point: Coordinates) => void
   height?: number
 }) {
   const [satelliteError, setSatelliteError] = useState(false)
@@ -167,6 +196,7 @@ export function FarmZoneMap({
     setDrawing(active)
     if (active) setPicking(false)
   }, [])
+  const pickLocation = onNodeLocationChange ?? onPickCenter
   const fit = fitBoundary ? leafletRings(fitBoundary)[0] : fitPoints ? [
     ...zones.flatMap(zone => leafletRings(zone.polygon)[0]),
     ...points.map(({ lat, lng }): Coordinates => [lat, lng]),
@@ -174,31 +204,32 @@ export function FarmZoneMap({
 
   return (
     <div className="space-y-2">
-      {editor && (
+      {(editor || pickLocation) && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted">
-          {onPickCenter && (
+          {pickLocation && (
             <Button variant={picking && !drawing ? 'primary' : 'outline'} disabled={drawing}
               onClick={() => setPicking(!picking)}>
-              {picking && !drawing ? 'Cancel center selection' : 'Pick center on map'}
+              {picking && !drawing ? 'Cancel location selection' : editor ? 'Pick center on map' : 'Pick node location'}
             </Button>
           )}
-          <span>{picking && !drawing ? 'Click a point on the map.' :
-            'Use the map toolbar to draw, edit or delete the boundary. Click the first vertex to finish drawing.'}</span>
+          <span>{picking && !drawing ? 'Click a point on the map.' : editor ?
+            'Use the map toolbar to draw, edit or delete the boundary. Click the first vertex to finish drawing.' :
+            'Click the map to place the node marker, or drag the marker to adjust its position.'}</span>
         </div>
       )}
       <div className="relative isolate overflow-hidden rounded-2xl border border-line" style={{ height }}>
         <MapContainer center={center} zoom={center === defaultFarmMapCenter ? 12 : 16} maxZoom={22} zoomAnimation={false}>
           <BaseLayers onSatelliteError={setSatelliteError} />
-          <Viewport fit={fit?.length ? JSON.stringify(fit) : undefined} destination={destination} />
+          <Viewport fit={fit?.length ? JSON.stringify(fit) : undefined} destination={destination} invalidate={!!(editor || pickLocation)} />
           <DrawingTools editor={editor} onDrawing={onDrawing} onPoint={picking ? point => {
-            onPickCenter?.(point)
+            pickLocation?.(point)
             setPicking(false)
           } : undefined} />
           {farm && <Polygon positions={leafletRings(farm.polygon)} pathOptions={farmStyle} interactive={!editor}>
             {!editor && <Popup>{farm.name}</Popup>}
           </Polygon>}
           {zones.map(zone => (
-            <Polygon key={zone.id} positions={leafletRings(zone.polygon)} pathOptions={zoneStyle} interactive={!editor}>
+            <Polygon key={zone.id} positions={leafletRings(zone.polygon)} pathOptions={selectedZoneId === zone.id ? { ...zoneStyle, color: '#7c3aed', fillColor: '#8b5cf6', fillOpacity: 0.28, weight: 4 } : zoneStyle} interactive={!editor}>
               {!editor && <Popup>{zone.name}</Popup>}
             </Polygon>
           ))}
@@ -207,6 +238,7 @@ export function FarmZoneMap({
               {point.popup && !editor && <Popup>{point.popup}</Popup>}
             </Marker>
           ))}
+          <NodeLocationMarker point={nodeLocation} onChange={onNodeLocationChange} />
         </MapContainer>
       </div>
       {(farm || zones.length > 0 || editor) && (

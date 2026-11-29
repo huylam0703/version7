@@ -11,8 +11,11 @@ import type {
   CreateNodeRequest,
   UpdateNodeRequest,
 } from '../../types/sensor'
+import { containsCenter, defaultFarmMapCenter, isCoordinate, namedBoundary, type Coordinates } from '../../utils/farmZoneGeometry'
+import { FarmZoneMap } from '../../components/FarmZoneMap'
 import {
   Button,
+  Badge,
   Card,
   Empty,
   ErrorBox,
@@ -45,6 +48,7 @@ function generateAuthKey() {
 
 export function NodesPage() {
   const [nodes, setNodes] = useState<SensorNodeDto[]>([])
+  const [mapNodes, setMapNodes] = useState<SensorNodeDto[]>([])
   const [sensorTypes, setSensorTypes] = useState<SensorTypeDto[]>([])
   const [farms, setFarms] = useState<Farm[]>([])
   const [zones, setZones] = useState<Zone[]>([])
@@ -69,6 +73,28 @@ export function NodesPage() {
   const formZones = zones.filter(
     z => z.farmId === formFarmId
   )
+  const formFarm = farms.find(f => f.id === formFarmId)
+  const formZone = formZones.find(z => z.id === form.zoneId)
+  const farmBoundary = formFarm ? namedBoundary(formFarm) : undefined
+  const zoneBoundary = formZone ? namedBoundary(formZone) : undefined
+  const point: Coordinates | undefined = isCoordinate(form.lat, form.lng) ? [form.lat!, form.lng!] : undefined
+  const mapCenter: Coordinates = formZone?.latitude !== undefined && formZone.longitude !== undefined
+    ? [formZone.latitude, formZone.longitude]
+    : formFarm?.latitude !== undefined && formFarm.longitude !== undefined
+      ? [formFarm.latitude, formFarm.longitude]
+      : defaultFarmMapCenter
+  const mapDestination = { point: mapCenter }
+  const currentFarm = farms.find(farm => farm.id === farmId)
+  const currentFarmBoundary = currentFarm ? namedBoundary(currentFarm) : undefined
+  const mapZones = formZones.flatMap(zone => {
+    const boundary = namedBoundary(zone)
+    return boundary ? [boundary] : []
+  })
+  const locationBoundaryNotice = formZone && !zoneBoundary
+    ? 'This zone has no valid boundary, so its location cannot be checked against the zone.'
+    : formFarm && !farmBoundary
+      ? 'This farm has no valid boundary, so its location cannot be checked against the farm.'
+      : ''
 
   async function loadMasterData() {
     try {
@@ -130,6 +156,19 @@ export function NodesPage() {
     }
   }
 
+  async function loadMapNodes(selectedFarmId: string) {
+    try {
+      const first = await sensorNodeApi.list({ farmId: selectedFarmId, page: 1, pageSize: 100 })
+      const items = [...first.items]
+      for (let page = 2; page <= Math.ceil(first.total / first.pageSize); page++) {
+        items.push(...(await sensorNodeApi.list({ farmId: selectedFarmId, page, pageSize: 100 })).items)
+      }
+      setMapNodes(items)
+    } catch {
+      setMapNodes([])
+    }
+  }
+
   useEffect(() => {
     void loadMasterData()
   }, [])
@@ -138,10 +177,17 @@ export function NodesPage() {
     void load(farmId, zoneId)
   }, [farmId, zoneId])
 
+  useEffect(() => {
+    if (open && formFarmId) void loadMapNodes(formFarmId)
+  }, [open, formFarmId])
+
   function openCreate() {
+    const selectedZone = zones.find(zone => zone.id === zoneId)
     setEditingId(null)
     setFormError('')
-    setFormFarmId(farmId)
+    const selectedFarmId = farmId || selectedZone?.farmId || ''
+    setFormFarmId(selectedFarmId)
+    if (!selectedFarmId) setMapNodes([])
 
     setForm({
       ...initialForm,
@@ -179,6 +225,7 @@ export function NodesPage() {
         status: node.status,
         installedAt: node.installedAt ?? undefined,
         endpointUrl: node.endpointUrl ?? undefined,
+        connectionType: (node.connectionType ?? undefined) as CreateNodeRequest['connectionType'],
         channels: node.channels.map(c => ({
           typeId: c.typeId,
           channelNo: c.channelNo,
@@ -252,6 +299,32 @@ export function NodesPage() {
       return
     }
 
+    const hasLocation = form.lat !== undefined || form.lng !== undefined
+    if ((!editingId || hasLocation) && !isCoordinate(form.lat, form.lng)) {
+      setFormError('Choose a map location or enter valid latitude and longitude before saving.')
+      return
+    }
+
+    if (!formFarm || !formZone || formZone.farmId !== formFarm.id) {
+      setFormError('The selected zone does not belong to the selected farm.')
+      return
+    }
+
+    if (hasLocation && zoneBoundary && !containsCenter(zoneBoundary.polygon, [form.lat!, form.lng!])) {
+      setFormError('Sensor Node must be located within the selected zone.')
+      return
+    }
+
+    if (hasLocation && farmBoundary && !containsCenter(farmBoundary.polygon, [form.lat!, form.lng!])) {
+      setFormError('Sensor Node must be located within the selected farm.')
+      return
+    }
+
+    if (!!form.connectionType !== !!form.endpointUrl?.trim()) {
+      setFormError('Connection type and endpoint URL must be provided together.')
+      return
+    }
+
     try {
       setSaving(true)
 
@@ -263,6 +336,8 @@ export function NodesPage() {
           lng: form.lng,
           firmwareVer: form.firmwareVer,
           status: form.status,
+          endpointUrl: form.endpointUrl,
+          connectionType: form.connectionType,
         }
 
         await sensorNodeApi.update(editingId, body)
@@ -311,6 +386,9 @@ export function NodesPage() {
           lat: form.lat,
           lng: form.lng,
           firmwareVer: form.firmwareVer,
+          installedAt: form.installedAt,
+          connectionType: form.connectionType,
+          endpointUrl: form.endpointUrl,
           channels,
         }
 
@@ -319,8 +397,8 @@ export function NodesPage() {
 
       setOpen(false)
       setForm(initialForm)
-
-      await load()
+      setFarmId(formFarm.id)
+      setZoneId(form.zoneId)
     } catch (e) {
       setFormError(getErrorMessage(e))
     } finally {
@@ -378,6 +456,23 @@ export function NodesPage() {
       </Card>
 
       <Card>
+        <div className="mb-4">
+          <h2 className="mb-1 font-medium">Node locations</h2>
+          <p className="mb-3 text-sm text-muted">Registered sensor nodes in the current farm filter.</p>
+          <FarmZoneMap
+            center={defaultFarmMapCenter}
+            fitBoundary={currentFarmBoundary?.polygon}
+            fitPoints
+            points={nodes.flatMap(node => node.lat !== null && node.lng !== null ? [{ id: node.nodeId, lat: node.lat, lng: node.lng, popup: `${node.name} · ${zones.find(zone => zone.id === node.zoneId)?.name || 'Zone'} · ${node.deviceUid} · ${node.status}` }] : [])}
+            zones={zones.filter(zone => !farmId || zone.farmId === farmId).flatMap(zone => {
+              const boundary = namedBoundary(zone)
+              return boundary ? [boundary] : []
+            })}
+            farm={currentFarmBoundary}
+            height={360}
+          />
+          {nodes.some(node => node.lat === null || node.lng === null) && <p className="mt-2 text-xs text-muted">Some registered nodes have no coordinates and are omitted from the map.</p>}
+        </div>
         {loading ? (
           <p className="py-4 text-center">
             Loading nodes...
@@ -469,9 +564,30 @@ export function NodesPage() {
         onClose={() => {
           if (!saving) setOpen(false)
         }}
+        wide
       >
-        <form className="space-y-3" onSubmit={onSubmit}>
-          <ErrorBox message={formError} />
+        <form className="grid gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(320px,0.8fr)]" onSubmit={onSubmit}>
+          <div className="space-y-3 lg:order-2">
+            <ErrorBox message={formError} />
+            <FarmZoneMap
+              center={mapCenter}
+              fitBoundary={zoneBoundary?.polygon ?? farmBoundary?.polygon}
+              destination={!zoneBoundary ? mapDestination : undefined}
+              farm={farmBoundary}
+              zones={mapZones}
+              selectedZoneId={form.zoneId}
+              points={mapNodes.flatMap(node => node.lat !== null && node.lng !== null ? [{ id: node.nodeId, lat: node.lat, lng: node.lng, popup: `${node.name} · ${zones.find(zone => zone.id === node.zoneId)?.name || 'Zone'} · ${node.deviceUid} · ${node.status}` }] : [])}
+              nodeLocation={point}
+              onNodeLocationChange={location => setForm(prev => ({ ...prev, lat: location[0], lng: location[1] }))}
+              height={420}
+            />
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+              <Badge color="orange">Farm</Badge><Badge color="blue">Selected zone</Badge><Badge color="gray">Registered nodes</Badge><Badge color="green">New node</Badge>
+            </div>
+            {locationBoundaryNotice && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{locationBoundaryNotice} Enter or select a valid coordinate; registration remains available with this limitation.</p>}
+          </div>
+
+          <div className="space-y-3 lg:order-1">
 
           <Input
             label="Device UID"
@@ -504,10 +620,14 @@ export function NodesPage() {
             label="Farm"
             value={formFarmId}
             onChange={e => {
-              setFormFarmId(e.target.value)
+              const selectedFarmId = e.target.value
+              setFormFarmId(selectedFarmId)
+              if (!selectedFarmId) setMapNodes([])
               setForm({
                 ...form,
                 zoneId: '',
+                lat: undefined,
+                lng: undefined,
               })
             }}
             required
@@ -529,6 +649,8 @@ export function NodesPage() {
               setForm({
                 ...form,
                 zoneId: e.target.value,
+                lat: undefined,
+                lng: undefined,
               })
             }
             required
@@ -589,6 +711,25 @@ export function NodesPage() {
               })
             }
           />
+
+          <Input
+            label="Endpoint URL (optional)"
+            value={form.endpointUrl || ''}
+            maxLength={255}
+            onChange={e => setForm({ ...form, endpointUrl: e.target.value })}
+          />
+
+          <Select
+            label="Connection type (optional)"
+            value={form.connectionType || ''}
+            onChange={e => setForm({ ...form, connectionType: (e.target.value || undefined) as CreateNodeRequest['connectionType'] })}
+          >
+            <option value="">Not configured</option>
+            <option value="HTTP">HTTP</option>
+            <option value="HTTPS">HTTPS</option>
+            <option value="MQTT">MQTT</option>
+            <option value="TCP">TCP</option>
+          </Select>
 
           {editingId && (
             <Select
@@ -744,6 +885,7 @@ export function NodesPage() {
             <Button type="submit" disabled={saving}>
               {saving ? 'Saving...' : 'Save'}
             </Button>
+          </div>
           </div>
         </form>
       </Modal>
