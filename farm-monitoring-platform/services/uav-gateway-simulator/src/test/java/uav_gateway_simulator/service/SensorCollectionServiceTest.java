@@ -193,9 +193,9 @@ class SensorCollectionServiceTest {
                 cancellation, mock(RecoveryLeaseRegistry.class));
         var result = collector.collect(missionId, UUID.randomUUID(), waypoint).getFirst();
 
-        assertEquals("SUCCESS", result.result());
-        assertEquals(2, result.recordsCount());
-        verify(cancellation).checkNotCancelled(missionId);
+        assertEquals("FAILED", result.result());
+        assertEquals(0, result.recordsCount());
+        verify(cancellation, times(2)).checkNotCancelled(missionId);
         try (var pending = outbox.pending()) {
             var saved = outbox.read(pending.iterator().next());
             assertEquals(List.of("WATER_LEVEL", "SOIL_MOISTURE"),
@@ -209,6 +209,56 @@ class SensorCollectionServiceTest {
         try (var files = Files.list(directory)) {
             return files.filter(path -> path.getFileName().toString().endsWith(suffix)).count();
         }
+    }
+
+    @Test
+    void retainsAuthorizationFailuresAndReplaysWithoutChangingIdentity() throws IOException {
+        when(sensorDataClient.sendBatch(batch))
+                .thenThrow(new HttpClientErrorException(HttpStatus.FORBIDDEN))
+                .thenReturn(duplicate());
+        assertEquals(QUEUED, service.collectAndSend(batch));
+        assertEquals(1, countFiles(".json"));
+        service.retryPending();
+        assertEquals(0, countFiles(".json"));
+        verify(sensorDataClient, times(2)).sendBatch(batch);
+    }
+
+    @Test
+    void scheduledReplayKeepsBatchWhenTokenAcquisitionFails() throws IOException {
+        outbox.release(outbox.saveAndClaim(batch));
+        when(sensorDataClient.sendBatch(batch)).thenThrow(new IllegalStateException("Invalid token response"));
+        assertDoesNotThrow(service::retryPending);
+        assertEquals(1, countFiles(".json"));
+        doReturn(valid()).when(sensorDataClient).sendBatch(batch);
+        service.retryPending();
+        assertEquals(0, countFiles(".json"));
+    }
+
+    @Test
+    void replayCannotUploadBatchAlreadyClaimedByImmediateSender() throws IOException {
+        when(sensorDataClient.sendBatch(batch)).thenAnswer(invocation -> {
+            service.retryPending();
+            return valid();
+        });
+        assertEquals(SYNCHRONIZED, service.collectAndSend(batch));
+        verify(sensorDataClient).sendBatch(batch);
+        assertEquals(0, countFiles(".json"));
+    }
+
+    @Test
+    void reportsSuccessOnlyAfterServerAcknowledgment() throws IOException {
+        var esp32 = mock(Esp32Client.class);
+        var nodeId = UUID.randomUUID();
+        var waypoint = new WaypointResponse(UUID.randomUUID(), 1, new BigDecimal("10.03"),
+                new BigDecimal("105.78"), null, null, List.of(nodeId));
+        when(esp32.readByNodeId(nodeId)).thenReturn(mapper.readTree("{\"temperature\":28.5}"));
+        when(sensorDataClient.sendBatch(anyList())).thenReturn(valid());
+        var collector = new WaypointSensorCollectionService(esp32, new Esp32ReadingMapper(), service,
+                mock(MissionCancellationService.class), mock(RecoveryLeaseRegistry.class));
+        var result = collector.collect(UUID.randomUUID(), UUID.randomUUID(), waypoint).getFirst();
+        assertEquals("SUCCESS", result.result());
+        assertEquals(1, result.recordsCount());
+        assertEquals(0, countFiles(".json"));
     }
 
     private SyncResponse valid() {

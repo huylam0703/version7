@@ -250,6 +250,7 @@ services:
 
       MISSION_SERVICE_BASE_URL: http://mission-service:8080/api/v1/mission/missions
       SENSOR_DATA_BASE_URL: http://sensor-data-service:8080
+      SENSOR_OUTBOX_DIRECTORY: /var/lib/farm-simulator/${UAV_CLIENT_ID}/sensor-outbox
       FARM_DEVICE_BASE_URL: http://farm-device-service:8080
 
       AUTH_TOKEN_URL: http://user-auth-service:8080/oauth2/token
@@ -269,6 +270,8 @@ services:
 
     ports:
       - "127.0.0.1:8087:8080"
+    volumes:
+      - simulator-outbox:/var/lib/farm-simulator
 
     networks:
       - farm-network
@@ -289,6 +292,7 @@ services:
       SPRING_DATASOURCE_USERNAME: sa
       SPRING_DATASOURCE_PASSWORD: ${MSSQL_SA_PASSWORD}
       SENSOR_CACHE_ENABLED: "true"
+      SENSOR_WRITER_CLIENT_IDS: ${SENSOR_WRITER_CLIENT_IDS:-uav-simulator-01}
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: 6379
       SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD}
@@ -336,3 +340,4 @@ networks:
 
 volumes:
   sqldata:
+  simulator-outbox:

@@ -7,6 +7,7 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import uav_gateway_simulator.dto.request.SensorReadingRequest;
+import uav_gateway_simulator.service.TokenService;
 
 import java.time.ZoneOffset;
 import java.util.List;
@@ -18,6 +19,7 @@ public class SensorDataClient {
 
     public SensorDataClient(
             RestClient.Builder builder,
+            TokenService tokenService,
             @Value("${integration.sensor-data.base-url}")
             String baseUrl
     ) {
@@ -27,6 +29,17 @@ public class SensorDataClient {
         this.restClient = builder.clone()
                 .baseUrl(baseUrl)
                 .requestFactory(factory)
+                .requestInterceptor((request, body, execution) -> {
+                    request.getHeaders().setBearerAuth(tokenService.getAccessToken());
+                    var response = execution.execute(request, body);
+                    if (response.getStatusCode().value() == 401) {
+                        response.close();
+                        tokenService.invalidateToken();
+                        request.getHeaders().setBearerAuth(tokenService.getAccessToken());
+                        return execution.execute(request, body);
+                    }
+                    return response;
+                })
                 .build();
     }
 
