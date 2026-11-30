@@ -13,6 +13,7 @@ import vn.farm.core.BusinessException;
 import vn.farm.farmdevice.dto.InternalDtos.InternalChannel;
 import vn.farm.farmdevice.dto.InternalDtos.InternalGateway;
 import vn.farm.farmdevice.dto.InternalDtos.InternalNode;
+import vn.farm.farmdevice.dto.InternalDtos.InternalUav;
 import vn.farm.farmdevice.dto.InternalDtos.MissionCheckRequest;
 import vn.farm.farmdevice.dto.InternalDtos.MissionCheckResponse;
 import vn.farm.farmdevice.dto.InternalDtos.Problem;
@@ -24,6 +25,7 @@ import vn.farm.farmdevice.entity.NodeStatus;
 import vn.farm.farmdevice.entity.SensorNode;
 import vn.farm.farmdevice.entity.Uav;
 import vn.farm.farmdevice.entity.UavStatus;
+import vn.farm.farmdevice.mapper.Mappers;
 import vn.farm.farmdevice.repository.FarmRepository;
 import vn.farm.farmdevice.repository.GatewayRepository;
 import vn.farm.farmdevice.repository.SensorNodeRepository;
@@ -57,6 +59,14 @@ public class InternalLookupService {
                 .orElseThrow(() -> BusinessException.notFound("GATEWAY_NOT_FOUND", "Gateway chưa đăng ký."));
         return new InternalGateway(g.getId(), g.getUav() == null ? null : g.getUav().getId(), g.getGatewayUid(),
                 g.getStatus(), g.getAuthKeyHash());
+    }
+
+    @Transactional(readOnly = true)
+    public InternalUav uavById(UUID uavId) {
+        Uav u = uavs.findById(uavId)
+                .orElseThrow(() -> BusinessException.notFound("UAV_NOT_FOUND", "Không tìm thấy UAV."));
+        return new InternalUav(u.getId(), u.getFarm().getId(), u.getSerialNo(), u.getStatus(),
+                Mappers.dbl(u.getHomeLat()), Mappers.dbl(u.getHomeLng()));
     }
 
     /**

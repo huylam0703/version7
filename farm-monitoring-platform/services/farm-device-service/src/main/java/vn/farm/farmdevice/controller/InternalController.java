@@ -1,10 +1,12 @@
 package vn.farm.farmdevice.controller;
 
 import jakarta.validation.Valid;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 import vn.farm.farmdevice.dto.InternalDtos.InternalGateway;
 import vn.farm.farmdevice.dto.InternalDtos.InternalNode;
+import vn.farm.farmdevice.dto.InternalDtos.InternalUav;
 import vn.farm.farmdevice.dto.InternalDtos.MissionCheckRequest;
 import vn.farm.farmdevice.dto.InternalDtos.MissionCheckResponse;
 import vn.farm.farmdevice.service.InternalLookupService;
@@ -27,6 +29,11 @@ public class InternalController {
     @GetMapping("/gateways/by-gateway-uid/{gatewayUid}")
     public InternalGateway gatewayByUid(@PathVariable String gatewayUid) {
         return service.gatewayByUid(gatewayUid);
+    }
+
+    @GetMapping("/uavs/{uavId}")
+    public InternalUav uavById(@PathVariable UUID uavId) {
+        return service.uavById(uavId);
     }
 
     @PostMapping("/references/mission-check")

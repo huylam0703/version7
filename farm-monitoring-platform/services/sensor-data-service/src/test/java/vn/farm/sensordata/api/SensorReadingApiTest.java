@@ -19,6 +19,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import vn.farm.sensordata.application.ReadingRedisCache;
 import vn.farm.sensordata.application.SensorReadingService;
 import vn.farm.sensordata.domain.ReadingValueKind;
 import vn.farm.sensordata.domain.SensorReading;
@@ -27,6 +28,7 @@ import vn.farm.sensordata.persistence.SensorReadingRepository;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -46,8 +48,17 @@ class SensorReadingApiTest {
 
     @BeforeEach
     void setUp() {
-        repository = mock(SensorReadingRepository.class, withSettings().mockMaker(MockMakers.PROXY));
-        mvc = MockMvcBuilders.standaloneSetup(new SensorReadingController(new SensorReadingService(repository)))
+        repository = mock(SensorReadingRepository.class,
+                withSettings().mockMaker(MockMakers.PROXY));
+
+        var service = new SensorReadingService(
+                repository,
+                mock(ReadingRedisCache.class),
+                Optional.empty()
+        );
+
+        mvc = MockMvcBuilders.standaloneSetup(
+                        new SensorReadingController(service))
                 .build();
     }
 

@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.UUID;
 import vn.farm.farmdevice.entity.GatewayStatus;
 import vn.farm.farmdevice.entity.NodeStatus;
+import vn.farm.farmdevice.entity.UavStatus;
 
 /** DTO cho /internal/v1 (chỉ service-to-service, có role SERVICE). */
 public final class InternalDtos {
@@ -19,6 +20,10 @@ public final class InternalDtos {
 
     public record InternalGateway(UUID gatewayId, UUID uavId, String gatewayUid, GatewayStatus status,
                                   String authKeyHash) {}
+
+    /** mission-service / simulator lấy điểm Home của UAV. homeLat/homeLng null = chưa đặt. */
+    public record InternalUav(UUID uavId, UUID farmId, String serialNo, UavStatus status,
+                              Double homeLat, Double homeLng) {}
 
     public record MissionCheckRequest(@NotNull UUID farmId, @NotNull UUID uavId, @NotNull UUID gatewayId,
                                       @NotNull List<UUID> nodeIds) {}

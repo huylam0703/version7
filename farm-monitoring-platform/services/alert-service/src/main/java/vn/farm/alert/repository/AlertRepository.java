@@ -2,8 +2,13 @@ package vn.farm.alert.repository;
 
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
+
 import vn.farm.alert.entity.Alert;
 import vn.farm.alert.entity.AlertStatus;
 
@@ -27,6 +32,13 @@ public interface AlertRepository
     boolean existsByMissionIdAndAlertType(UUID missionId, String alertType);
 
     boolean existsByReadingId(UUID readingId);
+
+    List<Alert> findTop50ByNotificationPendingTrueOrderByCreatedAtAsc();
+
+    @Transactional
+    @Modifying
+    @Query("update Alert a set a.notificationPending = false where a.id = :id")
+    void markNotificationPublished(UUID id);
 
     boolean existsByNodeIdAndSensorCodeAndAlertTypeAndStatusIn(
             UUID nodeId,
