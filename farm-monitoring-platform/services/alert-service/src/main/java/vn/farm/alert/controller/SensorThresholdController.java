@@ -11,6 +11,7 @@ import org.springframework.web.server.ResponseStatusException;
 import vn.farm.alert.entity.AlertSeverity;
 import vn.farm.alert.entity.SensorThreshold;
 import vn.farm.alert.repository.SensorThresholdRepository;
+import vn.farm.alert.service.SensorThresholdService;
 
 import java.util.List;
 import java.util.UUID;
@@ -21,6 +22,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class SensorThresholdController {
     private final SensorThresholdRepository thresholds;
+    private final SensorThresholdService thresholdService;
 
     @GetMapping
     public List<SensorThreshold> list() {
@@ -31,13 +33,25 @@ public class SensorThresholdController {
     public SensorThreshold save(@Valid @RequestBody ThresholdRequest request) {
         if (!Double.isFinite(request.minValue()) || !Double.isFinite(request.maxValue())
                 || request.minValue() > request.maxValue()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Threshold requires finite min <= max");
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Threshold requires finite min <= max");
         }
-        return thresholds.save(new SensorThreshold(request.farmId(), request.sensorCode(),
-                request.minValue(), request.maxValue(), request.severity()));
+
+        return thresholdService.save(
+                request.farmId(),
+                request.sensorCode(),
+                request.minValue(),
+                request.maxValue(),
+                request.severity()
+        );
     }
 
-    public record ThresholdRequest(UUID farmId,
-            @NotNull @Pattern(regexp = "AIR_TEMP|AIR_HUMIDITY|SOIL_MOISTURE|LIGHT|PH|WATER_LEVEL") String sensorCode,
-            @NotNull Double minValue, @NotNull Double maxValue, @NotNull AlertSeverity severity) {}
+    public record ThresholdRequest(
+            UUID farmId,
+            @NotNull @Pattern(regexp = "AIR_TEMP|AIR_HUMIDITY|SOIL_MOISTURE|LIGHT|PH|WATER_LEVEL")
+            String sensorCode,
+            @NotNull Double minValue,
+            @NotNull Double maxValue,
+            @NotNull AlertSeverity severity
+    ) {}
 }

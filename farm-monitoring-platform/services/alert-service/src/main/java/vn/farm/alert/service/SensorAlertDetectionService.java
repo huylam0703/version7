@@ -7,7 +7,6 @@ import vn.farm.alert.config.SensorAlertProperties;
 import vn.farm.alert.dto.event.ReadingsSyncedPayload;
 import vn.farm.alert.entity.AlertSeverity;
 import vn.farm.alert.entity.SensorThreshold;
-import vn.farm.alert.repository.SensorThresholdRepository;
 
 import java.util.Map;
 
@@ -17,10 +16,9 @@ import java.util.Map;
 public class SensorAlertDetectionService {
 
     private final SensorAlertProperties properties;
-    private final SensorThresholdRepository thresholds;
+    private final SensorThresholdService thresholds;
 
     public DetectionResult detect(ReadingsSyncedPayload reading) {
-
         // 1. Validate dữ liệu đầu vào
         if (reading == null
                 || reading.readingId() == null
@@ -35,10 +33,10 @@ public class SensorAlertDetectionService {
         }
 
         // 2. Ánh xạ typeId sang mã loại cảm biến
-        Map<String, String> typeMappings =
-                properties.getTypeMappings();
+        Map<String, String> typeMappings = properties.getTypeMappings();
 
-        String sensorCode = reading.sensorCode() != null ? reading.sensorCode()
+        String sensorCode = reading.sensorCode() != null
+                ? reading.sensorCode()
                 : typeMappings.get(reading.typeId().toString());
 
         if (sensorCode == null || sensorCode.isBlank()) {
@@ -49,16 +47,17 @@ public class SensorAlertDetectionService {
             return DetectionResult.unconfigured();
         }
 
-        var configured = thresholds.findById(SensorThreshold.key(reading.farmId(), sensorCode));
+        var configured = thresholds.findById(
+                SensorThreshold.key(reading.farmId(), sensorCode));
         if (configured.isEmpty() && reading.farmId() != null) {
             configured = thresholds.findById(SensorThreshold.key(null, sensorCode));
         }
         if (configured.isPresent()) {
-            SensorThreshold rule = configured.get();
-            return evaluate(reading, sensorCode, rule.getMinValue(), rule.getMaxValue(), rule.getSeverity());
+            var rule = configured.get();
+            return evaluate(reading, sensorCode, rule.minValue(), rule.maxValue(), rule.severity());
         }
 
-        // 3. Lấy ngưỡng cảnh báo
+        // 3. Lấy ngưỡng cảnh báo mặc định từ YAML
         SensorAlertProperties.Threshold threshold =
                 properties.getThresholds().get(sensorCode);
 
@@ -82,6 +81,7 @@ public class SensorAlertDetectionService {
     private DetectionResult evaluate(ReadingsSyncedPayload reading, String sensorCode,
                                      double min, double max, AlertSeverity configuredSeverity) {
         double value = reading.value();
+
         // 4. Dữ liệu nằm trong ngưỡng bình thường
         if (value >= min && value <= max) {
             log.info(
@@ -94,7 +94,6 @@ public class SensorAlertDetectionService {
 
         // 5. Xác định mức độ cảnh báo
         double range = max - min;
-
         double exceedAmount = value < min
                 ? min - value
                 : value - max;
@@ -135,11 +134,7 @@ public class SensorAlertDetectionService {
                 severity
         );
 
-        return DetectionResult.alert(
-                sensorCode,
-                severity,
-                message
-        );
+        return DetectionResult.alert(sensorCode, severity, message);
     }
 
     public record DetectionResult(
@@ -157,21 +152,15 @@ public class SensorAlertDetectionService {
         }
 
         public static DetectionResult invalid() {
-            return new DetectionResult(
-                    Status.INVALID, null, null, null
-            );
+            return new DetectionResult(Status.INVALID, null, null, null);
         }
 
         public static DetectionResult unconfigured() {
-            return new DetectionResult(
-                    Status.UNCONFIGURED, null, null, null
-            );
+            return new DetectionResult(Status.UNCONFIGURED, null, null, null);
         }
 
         public static DetectionResult normal() {
-            return new DetectionResult(
-                    Status.NORMAL, null, null, null
-            );
+            return new DetectionResult(Status.NORMAL, null, null, null);
         }
 
         public static DetectionResult alert(
@@ -179,12 +168,7 @@ public class SensorAlertDetectionService {
                 AlertSeverity severity,
                 String message
         ) {
-            return new DetectionResult(
-                    Status.ALERT,
-                    sensorCode,
-                    severity,
-                    message
-            );
+            return new DetectionResult(Status.ALERT, sensorCode, severity, message);
         }
     }
 }

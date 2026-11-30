@@ -6,6 +6,15 @@ server:
 spring:
   application:
     name: alert-service
+
+  data:
+    redis:
+      host: ${ALERT_REDIS_HOST:localhost}
+      port: ${ALERT_REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      connect-timeout: 500ms
+      timeout: 500ms
+
   security:
     oauth2:
       resourceserver:
@@ -63,3 +72,7 @@ farm:
 
       type-mappings:
         "f1d7a0a9-11b3-4f56-a63b-31ad99a19f22": AIR_TEMP
+
+logging:
+  level:
+    vn.farm.alert.service.SensorThresholdService: DEBUG
