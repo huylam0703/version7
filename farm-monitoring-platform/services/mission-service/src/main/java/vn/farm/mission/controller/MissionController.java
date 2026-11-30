@@ -6,6 +6,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -90,13 +91,34 @@ public class MissionController {
     public ResponseEntity<ApiResponse<Page<MissionResponse>>> getAllMissions(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
-            @RequestParam(required = false) MissionStatus status
+            @RequestParam(required = false) MissionStatus status,
+            @RequestParam(required = false) UUID farmId,
+            @RequestParam(defaultValue = "DESC") Sort.Direction direction
     ) {
         return ResponseEntity.status(HttpStatus.OK)
                 .body(ApiResponse.<Page<MissionResponse>>builder()
                         .message("Get missions successfully")
-                        .result(missionService.getAllMissions(page, size, status))
+                        .result(missionService.getAllMissions(
+                                page,
+                                size,
+                                status,
+                                farmId,
+                                direction
+                        ))
                         .build());
+    }
+
+    @GetMapping("/summary")
+    @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR')")
+    public ResponseEntity<ApiResponse<MissionSummaryResponse>> getMissionSummary(
+            @RequestParam(required = false) UUID farmId
+    ) {
+        return ResponseEntity.ok(
+                ApiResponse.<MissionSummaryResponse>builder()
+                        .message("Get mission summary successfully")
+                        .result(missionService.getMissionSummary(farmId))
+                        .build()
+        );
     }
 
     @PutMapping("/{missionId}")
