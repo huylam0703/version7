@@ -3,8 +3,14 @@ import { getErrorMessage, notificationApi } from '../../api'
 import type { NotificationItem } from '../../types'
 import { Button, Card, Empty, ErrorBox, PageHeader } from '../../components/Ui'
 import { formatDate } from '../../helpers'
+import { useAuth } from '../../AuthContext'
+import { disablePush, enablePush, pushAvailable, pushEnabled } from '../../pushNotifications'
 
 export function NotificationsPage() {
+  const { user } = useAuth()
+  const userId = user?.userId
+  const pushActive = Boolean(userId && pushEnabled(userId))
+  const [pushPending, setPushPending] = useState(false)
   const [items, setItems] = useState<NotificationItem[]>([])
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
@@ -26,11 +32,28 @@ export function NotificationsPage() {
   useEffect(() => {
     void load()
     const interval = window.setInterval(() => void load(false), 10000)
+    const refresh = () => void load(false)
+    window.addEventListener('notifications-changed', refresh)
     return () => {
       window.clearInterval(interval)
+      window.removeEventListener('notifications-changed', refresh)
       latestLoad.current++
     }
   }, [])
+
+  async function togglePush() {
+    if (!userId) return
+    setPushPending(true)
+    setError('')
+    try {
+      if (pushEnabled(userId)) await disablePush(userId)
+      else await enablePush(userId)
+    } catch (error) {
+      setError(getErrorMessage(error))
+    } finally {
+      setPushPending(false)
+    }
+  }
 
   async function change(action: () => Promise<unknown>) {
     setPending(true)
@@ -49,8 +72,12 @@ export function NotificationsPage() {
   return (
     <div>
       <PageHeader title="Thông báo"
-        actions={<Button disabled={pending || !items.some((item) => !item.isRead)}
-          onClick={() => change(notificationApi.markAllRead)}>Đánh dấu tất cả là đã đọc</Button>} />
+        actions={<div className="flex flex-wrap items-center justify-end gap-2">
+          {pushAvailable && userId && <Button variant="outline" disabled={pushPending}
+            onClick={() => void togglePush()}>{pushActive ? 'Tắt thông báo đẩy' : 'Bật thông báo đẩy'}</Button>}
+          <Button disabled={pending || !items.some((item) => !item.isRead)}
+            onClick={() => change(notificationApi.markAllRead)}>Đánh dấu tất cả là đã đọc</Button>
+        </div>} />
       <ErrorBox message={error} />
       <div className="space-y-2">
         {items.length === 0 ? <Card><Empty text="Chưa có thông báo." /></Card> : items.map((n) => (

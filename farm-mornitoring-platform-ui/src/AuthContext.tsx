@@ -12,6 +12,7 @@ import { authApi } from './api/authApi'
 import type { User } from './types/auth'
 import { useEffect } from 'react'          // gộp vào import react có sẵn
 import { accountApi } from './api/admin/accountApi'
+import { disablePush } from './pushNotifications'
 
 type AuthContextValue = {
   user: User | null
@@ -88,6 +89,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const logout = useCallback(async (): Promise<void> => {
+    const currentUser = readStoredUser()
+    if (currentUser) {
+      await disablePush(currentUser.userId).catch((error) => {
+        console.error('Không thể tắt push trên trình duyệt:', error)
+      })
+    }
     const refreshToken =
       localStorage.getItem('refreshToken') ||
       sessionStorage.getItem('refreshToken')

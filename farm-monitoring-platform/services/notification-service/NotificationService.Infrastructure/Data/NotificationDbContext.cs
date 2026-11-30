@@ -15,10 +15,26 @@ public class NotificationDbContext : DbContext
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<ProcessedNotificationEvent> ProcessedNotificationEvents => Set<ProcessedNotificationEvent>();
     public DbSet<NotificationEmail> NotificationEmails => Set<NotificationEmail>();
+    public DbSet<PushSubscription> PushSubscriptions => Set<PushSubscription>();
+    public DbSet<PushDelivery> PushDeliveries => Set<PushDelivery>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<PushSubscription>(entity =>
+        {
+            entity.Property(s => s.Token).HasMaxLength(4096);
+            entity.Property(s => s.TokenHash).HasMaxLength(64).IsUnicode(false);
+            entity.HasIndex(s => s.TokenHash).IsUnique();
+            entity.HasIndex(s => s.UserId);
+        });
+
+        modelBuilder.Entity<PushDelivery>(entity =>
+        {
+            entity.Property(d => d.Outcome).HasMaxLength(100);
+            entity.HasIndex(d => new { d.FinishedAt, d.NextAttemptAt });
+        });
 
         modelBuilder.Entity<ProcessedNotificationEvent>(entity =>
         {

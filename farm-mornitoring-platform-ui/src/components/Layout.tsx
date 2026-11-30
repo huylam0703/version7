@@ -27,6 +27,7 @@ import { homePathByRole, useAuth } from '../AuthContext'
 import { notificationApi } from '../api'
 import type { NotificationItem, UserRole } from '../types'
 import { formatDate } from '../helpers'
+import { enablePush, pushAvailable, pushEnabled } from '../pushNotifications'
 
 type NavItem = { to: string; label: string; icon: typeof LayoutDashboard; roles: UserRole[]; group: string }
 
@@ -70,6 +71,13 @@ export function AppLayout() {
   const [unread, setUnread] = useState(0)
   const location = useLocation()
   const navigate = useNavigate()
+  const userId = user?.userId
+
+  useEffect(() => {
+    if (token && userId && pushAvailable && pushEnabled(userId) && Notification.permission === 'granted') {
+      void enablePush(userId, false).catch(() => {})
+    }
+  }, [token, userId])
 
   useEffect(() => {
     if (!token || (user?.role !== 'ADMIN' && user?.role !== 'OPERATOR')) {
@@ -85,10 +93,17 @@ export function AppLayout() {
     refresh()
     const interval = window.setInterval(refresh, 10000)
     window.addEventListener('notifications-changed', refresh)
+    const refreshFromPush = (event: MessageEvent) => {
+      if (event.data?.type === 'notifications-changed') {
+        window.dispatchEvent(new Event('notifications-changed'))
+      }
+    }
+    navigator.serviceWorker?.addEventListener('message', refreshFromPush)
     return () => {
       active = false
       window.clearInterval(interval)
       window.removeEventListener('notifications-changed', refresh)
+      navigator.serviceWorker?.removeEventListener('message', refreshFromPush)
     }
   }, [location.pathname, notesOpen, token, user?.role])
 

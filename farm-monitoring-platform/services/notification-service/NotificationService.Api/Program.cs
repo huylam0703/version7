@@ -20,6 +20,7 @@ builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddHostedService<NotificationEventConsumer>();
 builder.Services.AddHostedService<NotificationEmailWorker>();
+builder.Services.AddHostedService<NotificationPushWorker>();
 builder.Services.AddHttpClient();
 builder.Services.AddSwaggerGen(c =>
 {

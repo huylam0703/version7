@@ -4,6 +4,10 @@ import tailwindcss from '@tailwindcss/vite'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  resolve: {
+    // Firebase App and Messaging must share the same component registry.
+    dedupe: ['@firebase/app'],
+  },
   server: {
     port: 5173,
     proxy: {

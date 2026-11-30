@@ -52,6 +52,12 @@ services:
     build:
       context: ../../farm-mornitoring-platform-ui
       dockerfile: Dockerfile
+      args:
+        VITE_FIREBASE_API_KEY: ${VITE_FIREBASE_API_KEY:-}
+        VITE_FIREBASE_PROJECT_ID: ${VITE_FIREBASE_PROJECT_ID:-}
+        VITE_FIREBASE_MESSAGING_SENDER_ID: ${VITE_FIREBASE_MESSAGING_SENDER_ID:-}
+        VITE_FIREBASE_APP_ID: ${VITE_FIREBASE_APP_ID:-}
+        VITE_FIREBASE_VAPID_KEY: ${VITE_FIREBASE_VAPID_KEY:-}
     container_name: farm-frontend
     ports:
       - "5173:80"
@@ -109,6 +115,8 @@ services:
       RabbitMq__Password: ${RABBITMQ_PASSWORD}
       Notifications__Recipients__0__UserId: ${NOTIFICATION_ADMIN_ID:-00000000-0000-0000-0000-000000000000}
       Notifications__Recipients__0__Email: ${NOTIFICATION_ADMIN_EMAIL:-}
+      Push__Enabled: ${NOTIFICATION_PUSH_ENABLED:-false}
+      Push__ProjectId: ${VITE_FIREBASE_PROJECT_ID:-}
       Email__Enabled: ${NOTIFICATION_EMAIL_ENABLED:-false}
       Email__Host: ${NOTIFICATION_SMTP_HOST:-}
       Email__Port: ${NOTIFICATION_SMTP_PORT:-587}
