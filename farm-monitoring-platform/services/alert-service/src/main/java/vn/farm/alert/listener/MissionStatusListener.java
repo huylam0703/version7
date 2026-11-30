@@ -47,7 +47,7 @@ public class MissionStatusListener {
         }
 
         try {
-            alertService.createAlert(request);
+            alertService.createMissionAlert(request, mission.farmId());
         } catch (BusinessException exception) {
             if (!"DUPLICATE_MISSION_ALERT".equals(exception.getCode())) {
                 throw exception;
@@ -55,7 +55,13 @@ public class MissionStatusListener {
         }
     }
 
-    public record MissionStatus(UUID missionId, String newStatus, Instant changedAt, List<NodeFailure> failures) {}
+    public record MissionStatus(
+            UUID missionId,
+            String newStatus,
+            Instant changedAt,
+            List<NodeFailure> failures,
+            UUID farmId
+    ) {}
 
     public record NodeFailure(UUID nodeId) {}
 }

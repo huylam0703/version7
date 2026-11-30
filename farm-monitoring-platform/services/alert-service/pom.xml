@@ -32,6 +32,12 @@
     <dependency>
       <groupId>vn.farm.platform</groupId>
       <artifactId>farm-contracts</artifactId>
+      <exclusions>
+        <exclusion>
+          <groupId>io.swagger.core.v3</groupId>
+          <artifactId>swagger-annotations</artifactId>
+        </exclusion>
+      </exclusions>
     </dependency>
 
     <!-- RabbitMQ - Alert Event Publishing -->

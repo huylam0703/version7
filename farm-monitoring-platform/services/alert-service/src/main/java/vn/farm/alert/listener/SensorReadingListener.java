@@ -65,7 +65,7 @@ public class SensorReadingListener {
                 request.setMessage(result.message());
                 request.setReadingId(reading.readingId());
 
-                var createdAlert = alertService.createSensorAlert(request, result.sensorCode());
+                var createdAlert = alertService.createSensorAlert(request, result.sensorCode(), reading.farmId());
 
                 if (createdAlert.isPresent()) {
                     log.info(
