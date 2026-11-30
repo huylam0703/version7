@@ -300,6 +300,8 @@ services:
       SPRING_RABBITMQ_PORT: 5672
       SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USER}
       SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      ALERT_REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
     ports: ["8085:8080"]
     networks:
       - farm-network
