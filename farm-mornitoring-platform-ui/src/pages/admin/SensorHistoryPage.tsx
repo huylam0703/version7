@@ -3,10 +3,11 @@ import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'rec
 import { farmApi } from '../../api/farm-device/farmApi'
 import { zoneApi } from '../../api/farm-device/zoneApi'
 import { getErrorMessage, sensorApi } from '../../api'
+import { withReadingLocations } from '../../api/operator/sensorApi'
 import type { Farm, SensorNode, SensorReading, SensorType, Zone } from '../../types'
 import { SENSOR_TYPE_LABEL } from '../../types'
-import { Button, Card, ErrorBox, Input, PageHeader, Select, StatCard, Table } from '../../components/Ui'
-import { downloadCsv, formatDate, formatNumber, statsFromValues } from '../../helpers'
+import { Button, Card, Empty, ErrorBox, Input, PageHeader, Select, StatCard, Table } from '../../components/Ui'
+import { downloadCsv, formatDate, formatNumber, readingScaleLabel, statsFromValues } from '../../helpers'
 
 export function SensorHistoryPage() {
   const [farms, setFarms] = useState<Farm[]>([])
@@ -19,91 +20,128 @@ export function SensorHistoryPage() {
   const [sensorType, setSensorType] = useState<SensorType>('soilMoisture')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
+  const [scale, setScale] = useState('')
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
   useEffect(() => { farmApi.list().then(setFarms).catch(() => setFarms([])) }, [])
-  useEffect(() => { zoneApi.list(farmId || undefined).then(setZones).catch(() => setZones([])) }, [farmId])
-  useEffect(() => { sensorApi.list({ farmId, zoneId }).then(setNodes).catch(() => setNodes([])) }, [farmId, zoneId])
+  useEffect(() => {
+    let active = true
+    setZones([])
+    zoneApi.list(farmId || undefined)
+      .then((list) => { if (active) setZones(list) })
+      .catch(() => {})
+    return () => { active = false }
+  }, [farmId])
 
-  async function load() {
-    try {
-      setError('')
-      const data = await sensorApi.readings({
-        sensorNodeId: nodeId || undefined,
-        sensorType,
-        farmId: farmId || undefined,
-        zoneId: zoneId || undefined,
-        from: from || undefined,
-        to: to || undefined,
-      })
-      setReadings(data)
-    } catch (e) {
-      setError(getErrorMessage(e))
-    }
-  }
+  useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
+    sensorApi.list({}, signal)
+      .then((list) => { if (!signal.aborted) setNodes(list) })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [])
 
-  useEffect(() => { load() }, [nodeId, sensorType, farmId, zoneId])
+  const visibleNodes = nodes.filter((node) => (!farmId || node.farmId === farmId) && (!zoneId || node.zoneId === zoneId))
+  const nodeCode = nodes.find((node) => node.id === nodeId)?.code
 
-  const values = readings.map((r) => r.value)
-  const stats = statsFromValues(values)
-  const latest = readings[readings.length - 1]
+  useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
+    setError('')
+    setLoading(true)
+    setReadings([])
+    sensorApi.readings({
+      sensorNodeId: nodeId || undefined,
+      sensorNodeCode: nodeCode,
+      sensorType,
+      from,
+      to,
+    }, signal)
+      .then((list) => { if (!signal.aborted) setReadings(list) })
+      .catch((e) => { if (!signal.aborted) setError(getErrorMessage(e)) })
+      .finally(() => { if (!signal.aborted) setLoading(false) })
+    return () => controller.abort()
+  }, [nodeId, nodeCode, sensorType, from, to])
+
+  const visibleReadings = withReadingLocations(readings, nodes).filter((reading) =>
+    (!farmId || reading.farmId === farmId) && (!zoneId || reading.zoneId === zoneId),
+  )
+  const scales = [...new Set(visibleReadings.map(readingScaleLabel))]
+  const currentScale = scales.includes(scale) ? scale : scales[0]
+  const chartReadings = visibleReadings.filter((reading) => readingScaleLabel(reading) === currentScale)
+  const stats = statsFromValues(chartReadings.map((r) => r.value))
+  const latest = chartReadings.at(-1)
+  const zonesById = new Map(zones.map((zone) => [zone.id, zone.name]))
 
   return (
     <div>
       <PageHeader
         title="Lịch sử dữ liệu cảm biến"
         description="Xem dữ liệu đo theo thời gian, thống kê và xuất tệp CSV."
-        actions={<Button onClick={() => downloadCsv('sensor-history.csv', [['Time', 'Value', 'Unit'], ...readings.map((r) => [r.recordedAt, String(r.value), r.unit || ''])])}>Xuất CSV</Button>}
+        actions={<Button disabled={visibleReadings.length === 0} onClick={() => downloadCsv('sensor-history.csv', [['Time', 'Value', 'Unit', 'Value kind', 'ADC resolution bits'], ...visibleReadings.map((r) => [r.recordedAt, String(r.value), r.unit || '', r.valueKind || '', String(r.adcResolutionBits ?? '')])])}>Xuất CSV</Button>}
       />
       <ErrorBox message={error} />
       <div className="mb-4 grid gap-2 md:grid-cols-3 xl:grid-cols-6">
-        <Select value={farmId} onChange={(e) => setFarmId(e.target.value)}>
+        <Select value={farmId} onChange={(e) => { setFarmId(e.target.value); setZoneId(''); setNodeId('') }}>
           <option value="">Tất cả trang trại</option>
           {farms.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
         </Select>
-        <Select value={zoneId} onChange={(e) => setZoneId(e.target.value)}>
+        <Select value={zoneId} onChange={(e) => { setZoneId(e.target.value); setNodeId('') }}>
           <option value="">Tất cả phân khu</option>
           {zones.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}
         </Select>
         <Select value={nodeId} onChange={(e) => setNodeId(e.target.value)}>
           <option value="">Tất cả nút cảm biến</option>
-          {nodes.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
+          {visibleNodes.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
         </Select>
         <Select value={sensorType} onChange={(e) => setSensorType(e.target.value as SensorType)}>
           {Object.entries(SENSOR_TYPE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </Select>
-        <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-        <Input type="date" value={to} onChange={(e) => { setTo(e.target.value); load() }} />
+        <Input type="date" aria-label="Từ ngày" value={from} onChange={(e) => setFrom(e.target.value)} />
+        <Input type="date" aria-label="Đến ngày" value={to} onChange={(e) => setTo(e.target.value)} />
       </div>
-      <div className="grid gap-3 sm:grid-cols-4">
-        <StatCard label="Thấp nhất" value={formatNumber(stats.min)} />
-        <StatCard label="Cao nhất" value={formatNumber(stats.max)} />
-        <StatCard label="Trung bình" value={formatNumber(stats.avg)} />
-        <StatCard label="Mới nhất" value={latest ? formatNumber(latest.value) : '—'} hint={formatDate(latest?.recordedAt)} />
-      </div>
-      <Card className="mt-4">
-        <div className="h-64">
-          <ResponsiveContainer>
-            <LineChart data={readings}>
-              <XAxis dataKey="recordedAt" hide />
-              <YAxis />
-              <Tooltip />
-              <Line type="monotone" dataKey="value" name="Giá trị đo" stroke="#c45c26" strokeWidth={2} dot={false} />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-      </Card>
-      <Card className="mt-4">
-        <Table headers={['Thời gian', 'Giá trị', 'Phân khu']}>
-          {readings.map((r) => (
-            <tr key={r.id}>
-              <td className="px-3 py-2">{formatDate(r.recordedAt)}</td>
-              <td className="px-3 py-2">{r.value} {r.unit}</td>
-              <td className="px-3 py-2">{r.zoneName || '—'}</td>
-            </tr>
-          ))}
-        </Table>
-      </Card>
+      {scales.length > 1 && (
+        <Select className="mb-4" aria-label="Đơn vị đo" value={currentScale} onChange={(e) => setScale(e.target.value)}>
+          {scales.map((unit) => <option key={unit} value={unit}>{unit}</option>)}
+        </Select>
+      )}
+      {loading && <Empty text="Đang tải lịch sử cảm biến…" />}
+      {!loading && !error && visibleReadings.length === 0 && <Empty text="Không có bản đo phù hợp." />}
+      {latest && (
+        <>
+          <div className="grid gap-3 sm:grid-cols-4">
+            <StatCard label="Thấp nhất" value={formatNumber(stats.min)} />
+            <StatCard label="Cao nhất" value={formatNumber(stats.max)} />
+            <StatCard label="Trung bình" value={formatNumber(stats.avg)} />
+            <StatCard label="Mới nhất" value={formatNumber(latest.value)} hint={formatDate(latest.recordedAt)} />
+          </div>
+          <Card className="mt-4">
+            <div className="h-64">
+              <ResponsiveContainer>
+                <LineChart data={chartReadings}>
+                  <XAxis dataKey="recordedAt" hide />
+                  <YAxis />
+                  <Tooltip labelFormatter={(_, payload) => formatDate(payload[0]?.payload?.recordedAt)} formatter={(value) => [String(value) + ' ' + currentScale, 'Giá trị đo']} />
+                  <Line type="monotone" dataKey="value" name="Giá trị đo" stroke="#c45c26" strokeWidth={2} dot={{ r: 2 }} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          </Card>
+          <Card className="mt-4">
+            <Table headers={['Thời gian', 'Giá trị', 'Phân khu']}>
+              {visibleReadings.map((r) => (
+                <tr key={r.id}>
+                  <td className="px-3 py-2">{formatDate(r.recordedAt)}</td>
+                  <td className="px-3 py-2">{r.value} {readingScaleLabel(r)}</td>
+                  <td className="px-3 py-2">{(r.zoneId && (zonesById.get(r.zoneId) ?? r.zoneId)) || '—'}</td>
+                </tr>
+              ))}
+            </Table>
+          </Card>
+        </>
+      )}
     </div>
   )
 }

@@ -6,7 +6,6 @@ import type {
   Farm,
   Gateway,
   Mission,
-  SensorNode,
   Uav,
   User,
   Zone,
@@ -15,6 +14,7 @@ import { mockApi } from './mockStore'
 import axiosClient from './api/axiosClient'
 import type { NotificationItem , MissionStatus } from './types'
 import { missionApi } from './api/operator/missionApi'
+import { sensorCodes } from './api/operator/sensorApi'
 
 // ===== Kiểu dữ liệu backend farm-device trả về =====
 type Page<T> = { items: T[]; page: number; pageSize: number; total: number }
@@ -97,32 +97,8 @@ export function getErrorMessage(error: unknown) {
 // ===== Zone =====
 
 
-// ===== Sensor (vẫn dùng dữ liệu giả, chưa nối) =====
-export const sensorApi = {
-  list: (params?: object) => mockApi.sensors.list(params as { farmId?: string; zoneId?: string; sensorType?: string }),
-  create: (body: Partial<SensorNode>) => mockApi.sensors.create(body),
-  update: (id: string, body: Partial<SensorNode>) => mockApi.sensors.update(id, body),
-  readings: (params?: object) =>
-    mockApi.sensors.readings(
-      params as {
-        sensorNodeId?: string
-        sensorType?: string
-        farmId?: string
-        zoneId?: string
-        from?: string
-        to?: string
-      },
-    ),
-}
+export { sensorApi } from './api/operator/sensorApi'
 
-const sensorCodes: Record<SensorType, string> = {
-  soilMoisture: 'SOIL_MOISTURE',
-  airTemperature: 'AIR_TEMP',
-  airHumidity: 'AIR_HUMIDITY',
-  lightIntensity: 'LIGHT',
-  ph: 'PH',
-  waterLevel: 'WATER_LEVEL',
-}
 
 const alertSeverities = { info: 'LOW', warning: 'MEDIUM', critical: 'CRITICAL' } as const
 const displaySeverity = { LOW: 'info', MEDIUM: 'warning', HIGH: 'warning', CRITICAL: 'critical' } as const

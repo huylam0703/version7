@@ -1,38 +1,36 @@
-import axiosClient from '../axiosClient'
+import { sensorNodeApi } from '../farm-device/sensorNodeApi'
+import { listAll } from '../pagination'
 
 import type {
   SensorNodeDto,
   SensorNodeListParams,
-  SensorNodePageDto,
 } from '../../types/sensor'
-import type { SensorNode, SensorType } from '../../types'
+import type { SensorNode, SensorReading, SensorType } from '../../types'
 
-const toSensorType = (code?: string): SensorType => {
-  switch (code) {
-    case 'SOIL_MOISTURE':
-      return 'soilMoisture'
-    case 'AIR_TEMP':
-      return 'airTemperature'
-    case 'AIR_HUMIDITY':
-      return 'airHumidity'
-    case 'LIGHT':
-      return 'lightIntensity'
-    case 'PH':
-      return 'ph'
-    case 'WATER_LEVEL':
-      return 'waterLevel'
-    default:
-      return 'soilMoisture'
-  }
+export const sensorCodes = {
+  soilMoisture: 'SOIL_MOISTURE',
+  airTemperature: 'AIR_TEMP',
+  airHumidity: 'AIR_HUMIDITY',
+  lightIntensity: 'LIGHT',
+  ph: 'PH',
+  waterLevel: 'WATER_LEVEL',
+} satisfies Record<SensorType, string>
+
+const sensorTypes = Object.keys(sensorCodes) as SensorType[]
+
+function toSensorType(code: string | undefined): SensorType | undefined {
+  if (code === 'TEMPERATURE') return 'airTemperature'
+  if (code === 'HUMIDITY') return 'airHumidity'
+  return sensorTypes.find((type) => sensorCodes[type] === code)
 }
 
-const toSensorNode = (node: SensorNodeDto): SensorNode => ({
+const toSensorNode = (node: SensorNodeDto, sensorType?: SensorType): SensorNode => ({
   id: node.nodeId,
   code: node.deviceUid,
   name: node.name,
   farmId: node.farmId,
   zoneId: node.zoneId,
-  sensorType: toSensorType(node.channels[0]?.typeCode),
+  sensorType: sensorType ?? toSensorType(node.channels[0]?.typeCode) ?? 'soilMoisture',
   status:
     node.status === 'ACTIVE' ? 'online' :
     node.status === 'MAINTENANCE' ? 'maintenance' :
@@ -43,29 +41,114 @@ const toSensorNode = (node: SensorNodeDto): SensorNode => ({
   lastSeenAt: node.lastSeenAt ?? undefined,
 })
 
+type ReadingDto = {
+  id: number
+  nodeId: string
+  sensorType: string
+  sensorValue: number
+  unit: string | null
+  valueKind: 'PHYSICAL' | 'CONVERTED' | 'ADC_RAW' | null
+  adcResolutionBits: number | null
+  measuredAt: string
+  farmId: string | null
+  zoneId: string | null
+}
+
+type ReadingFilters = {
+  farmId?: string
+  zoneId?: string
+  sensorNodeId?: string
+  sensorNodeCode?: string
+  sensorType?: SensorType
+  from?: string
+  to?: string
+}
+
+function dateBoundary(date: string | undefined, nextDay = false) {
+  if (!date) return undefined
+  const boundary = new Date(date + 'T00:00:00')
+  if (nextDay) boundary.setDate(boundary.getDate() + 1)
+  return boundary.toISOString()
+}
+
+async function loadReadings(
+  path: string,
+  { farmId, zoneId, sensorNodeId, sensorNodeCode, sensorType, from, to }: ReadingFilters,
+  signal?: AbortSignal,
+): Promise<SensorReading[]> {
+  if (from && to && from > to) {
+    throw new Error('Ngày bắt đầu phải trước hoặc cùng ngày kết thúc.')
+  }
+
+  const params = {
+    farmId: farmId || undefined,
+    zoneId: zoneId || undefined,
+    sensorType: sensorType && sensorCodes[sensorType],
+    from: dateBoundary(from),
+    to: dateBoundary(to, true),
+    validationStatus: 'VALID',
+    sortBy: 'measuredAt',
+    sortDirection: 'asc',
+  }
+
+  const primary = listAll<ReadingDto>(path, { ...params, nodeId: sensorNodeId }, signal)
+  const legacy = sensorNodeCode && sensorNodeCode !== sensorNodeId
+    ? listAll<ReadingDto>(path, { ...params, nodeId: sensorNodeCode }, signal)
+    : []
+  const pages = await Promise.all([primary, legacy])
+
+  return pages.flat().flatMap((reading) => {
+    const type = toSensorType(reading.sensorType)
+    if (!type) return []
+
+    return [{
+      id: String(reading.id),
+      sensorNodeId: reading.nodeId,
+      sensorType: type,
+      value: reading.sensorValue,
+      unit: reading.unit ?? undefined,
+      valueKind: reading.valueKind ?? undefined,
+      adcResolutionBits: reading.adcResolutionBits ?? undefined,
+      recordedAt: reading.measuredAt,
+      farmId: reading.farmId ?? undefined,
+      zoneId: reading.zoneId ?? undefined,
+    }]
+  }).sort((a, b) => Date.parse(a.recordedAt) - Date.parse(b.recordedAt) || Number(a.id) - Number(b.id))
+}
+
+export function withReadingLocations(readings: SensorReading[], nodes: SensorNode[]) {
+  const nodesById = new Map(nodes.map((node) => [node.id, node]))
+  const nodesByCode = new Map(nodes.map((node) => [node.code, node]))
+  return readings.map((reading) => {
+    if (reading.farmId && reading.zoneId) return reading
+    const node = nodesById.get(reading.sensorNodeId) ?? nodesByCode.get(reading.sensorNodeId)
+    return {
+      ...reading,
+      farmId: reading.farmId ?? node?.farmId,
+      zoneId: reading.zoneId ?? node?.zoneId,
+    }
+  })
+}
+
 export const sensorApi = {
   list: async (
-    params: SensorNodeListParams = {},
+    { sensorType, ...params }: SensorNodeListParams & { sensorType?: SensorType } = {},
+    signal?: AbortSignal,
   ): Promise<SensorNode[]> => {
-    const { data } = await axiosClient.get<SensorNodePageDto>(
-      '/v1/nodes',
-      {
-        params: {
-          page: 1,
-          pageSize: 100,
-          ...params,
-        },
-      },
-    )
+    const nodes = params.page !== undefined || params.pageSize !== undefined
+      ? (await sensorNodeApi.list({ pageSize: 100, ...params })).items
+      : await listAll<SensorNodeDto>('/v1/nodes', params, signal)
 
-    return data.items.map(toSensorNode)
+    return nodes
+      .filter((node) => !sensorType || node.channels.some((channel) => toSensorType(channel.typeCode) === sensorType))
+      .map((node) => toSensorNode(node, sensorType))
   },
 
-  get: async (nodeId: string): Promise<SensorNode> => {
-    const { data } = await axiosClient.get<SensorNodeDto>(
-      `/v1/nodes/${nodeId}`,
-    )
+  get: async (nodeId: string): Promise<SensorNode> => toSensorNode(await sensorNodeApi.get(nodeId)),
 
-    return toSensorNode(data)
-  },
+  readings: (filters: ReadingFilters = {}, signal?: AbortSignal) =>
+    loadReadings('/v1/readings', filters, signal),
+
+  latest: (filters: ReadingFilters = {}, signal?: AbortSignal) =>
+    loadReadings('/v1/readings/latest', filters, signal),
 }

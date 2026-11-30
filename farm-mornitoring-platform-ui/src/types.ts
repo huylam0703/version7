@@ -84,7 +84,11 @@ export type SensorReading = {
   value: number
   unit?: string
   recordedAt: string
+  farmId?: string
+  zoneId?: string
   zoneName?: string
+  valueKind?: 'PHYSICAL' | 'CONVERTED' | 'ADC_RAW'
+  adcResolutionBits?: number
 }
 
 export type AlertSeverity = 'critical' | 'warning' | 'info'

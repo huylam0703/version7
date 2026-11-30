@@ -9,9 +9,11 @@ export interface Page<T> {
 
 export async function listAll<T>(
   url: string,
-  params?: object
+  params?: object,
+  signal?: AbortSignal,
 ): Promise<T[]> {
   const { data } = await axiosClient.get<Page<T>>(url, {
+    signal,
     params: {
       ...params,
       page: 1,
@@ -27,6 +29,7 @@ export async function listAll<T>(
 
   for (let page = 2; page <= totalPages; page++) {
     const result = await axiosClient.get<Page<T>>(url, {
+      signal,
       params: {
         ...params,
         page,

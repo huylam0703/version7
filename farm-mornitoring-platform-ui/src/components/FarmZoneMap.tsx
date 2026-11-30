@@ -5,6 +5,7 @@ import markerShadow from 'leaflet/dist/images/marker-shadow.png'
 import 'leaflet-draw'
 import 'leaflet-draw/dist/leaflet.draw.css'
 import { LayersControl, MapContainer, Marker, Polygon, Popup, TileLayer, ZoomControl, useMap, useMapEvents } from 'react-leaflet'
+import { satelliteTiles } from '../utils/mapTiles'
 import type { Polygon as GeoPolygon } from 'geojson'
 import { defaultFarmMapCenter, leafletRings, readBoundary, type Coordinates } from '../utils/farmZoneGeometry'
 import { Button } from './Ui'
@@ -63,10 +64,7 @@ function BaseLayers({ onSatelliteError }: { onSatelliteError: (failed: boolean) 
     <LayersControl position="topright">
       <LayersControl.BaseLayer name="Ảnh vệ tinh" checked>
         <TileLayer
-          attribution="Ảnh vệ tinh &copy; Esri, Maxar, Earthstar Geographics và cộng đồng người dùng GIS"
-          url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
-          maxNativeZoom={19}
-          maxZoom={22}
+          {...satelliteTiles}
           eventHandlers={{
             load: ({ target }) => { if (map.hasLayer(target)) onSatelliteError(false) },
             tileerror: ({ target }) => {

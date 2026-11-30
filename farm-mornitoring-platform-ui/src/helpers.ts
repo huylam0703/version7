@@ -15,14 +15,26 @@ export function formatNumber(value?: number, digits = 1) {
   return value.toFixed(digits)
 }
 
+export type ReadingScale = { unit?: string; valueKind?: string; adcResolutionBits?: number }
+
+export function readingScaleLabel({ unit, valueKind, adcResolutionBits }: ReadingScale) {
+  if (valueKind === 'ADC_RAW') return `ADC${adcResolutionBits ? ` (${adcResolutionBits} bit)` : ''}`
+  return unit || 'Chưa rõ đơn vị'
+}
+
 export function statsFromValues(values: number[]) {
   if (values.length === 0) {
     return { min: 0, max: 0, avg: 0 }
   }
-  const min = Math.min(...values)
-  const max = Math.max(...values)
-  const avg = values.reduce((sum, n) => sum + n, 0) / values.length
-  return { min, max, avg }
+  let min = values[0]
+  let max = values[0]
+  let sum = 0
+  for (const value of values) {
+    min = Math.min(min, value)
+    max = Math.max(max, value)
+    sum += value
+  }
+  return { min, max, avg: sum / values.length }
 }
 
 export function downloadCsv(filename: string, rows: string[][]) {
