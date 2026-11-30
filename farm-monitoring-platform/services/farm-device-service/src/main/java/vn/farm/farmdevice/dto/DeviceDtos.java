@@ -1,5 +1,7 @@
 package vn.farm.farmdevice.dto;
 
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -19,16 +21,23 @@ public final class DeviceDtos {
             @NotBlank @Size(max = 50) String serialNo,
             @NotBlank @Size(max = 100) String name,
             @Size(max = 100) String model,
-            @Positive Short maxFlightMin) {}
+            @Positive Short maxFlightMin,
+            @DecimalMin("-90") @DecimalMax("90") Double homeLat,
+            @DecimalMin("-180") @DecimalMax("180") Double homeLng) {}
 
+    /** clearHome = true để xoá điểm Home (không gửi kèm homeLat/homeLng). */
     public record UpdateUavRequest(
             @Size(max = 100) @Pattern(regexp = ".*\\S.*", message = "không được để trống") String name,
             @Size(max = 100) String model,
             @Positive Short maxFlightMin,
+            @DecimalMin("-90") @DecimalMax("90") Double homeLat,
+            @DecimalMin("-180") @DecimalMax("180") Double homeLng,
+            Boolean clearHome,
             UavStatus status) {}
 
     public record UavResponse(UUID uavId, UUID farmId, String serialNo, String name, String model,
-                              Short maxFlightMin, UavStatus status, Instant createdAt, Instant updatedAt) {}
+                              Short maxFlightMin, Double homeLat, Double homeLng, UavStatus status,
+                              Instant createdAt, Instant updatedAt) {}
 
     // ---- Gateway ----
     public record CreateGatewayRequest(

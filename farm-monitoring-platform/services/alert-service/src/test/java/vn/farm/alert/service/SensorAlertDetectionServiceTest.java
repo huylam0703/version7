@@ -5,7 +5,6 @@ import vn.farm.alert.config.SensorAlertProperties;
 import vn.farm.alert.dto.event.ReadingsSyncedPayload;
 import vn.farm.alert.entity.AlertSeverity;
 import vn.farm.alert.entity.SensorThreshold;
-import vn.farm.alert.repository.SensorThresholdRepository;
 
 import java.time.Instant;
 import java.util.Optional;
@@ -18,8 +17,9 @@ import static vn.farm.alert.service.SensorAlertDetectionService.DetectionResult.
 import static vn.farm.alert.service.SensorAlertDetectionService.DetectionResult.Status.NORMAL;
 
 class SensorAlertDetectionServiceTest {
+
     private final UUID farmId = UUID.randomUUID();
-    private final SensorThresholdRepository thresholds = mock(SensorThresholdRepository.class);
+    private final SensorThresholdService thresholds = mock(SensorThresholdService.class);
     private final SensorAlertDetectionService detection =
             new SensorAlertDetectionService(new SensorAlertProperties(), thresholds);
 
@@ -37,12 +37,16 @@ class SensorAlertDetectionServiceTest {
     }
 
     private void configure(UUID farm, double min, double max, AlertSeverity severity) {
-        var threshold = new SensorThreshold(farm, "AIR_TEMP", min, max, severity);
-        when(thresholds.findById(threshold.getId())).thenReturn(Optional.of(threshold));
+        String id = SensorThreshold.key(farm, "AIR_TEMP");
+        var threshold = new SensorThresholdService.ThresholdValues(min, max, severity);
+
+        when(thresholds.findById(id)).thenReturn(Optional.of(threshold));
     }
 
     private ReadingsSyncedPayload reading(UUID farm, double value) {
-        return new ReadingsSyncedPayload(UUID.randomUUID(), UUID.randomUUID(), null, null, null, null,
-                value, Instant.parse("2026-11-28T00:00:00Z"), farm, "AIR_TEMP", "°C");
+        return new ReadingsSyncedPayload(
+                UUID.randomUUID(), UUID.randomUUID(), null, null, null, null,
+                value, Instant.parse("2026-11-28T00:00:00Z"), farm, "AIR_TEMP", "°C"
+        );
     }
 }

@@ -54,7 +54,8 @@ public final class Mappers {
 
     public static UavResponse toDto(Uav u) {
         return new UavResponse(u.getId(), u.getFarm().getId(), u.getSerialNo(), u.getName(), u.getModel(),
-                u.getMaxFlightMin(), u.getStatus(), u.getCreatedAt(), u.getUpdatedAt());
+                u.getMaxFlightMin(), dbl(u.getHomeLat()), dbl(u.getHomeLng()), u.getStatus(),
+                u.getCreatedAt(), u.getUpdatedAt());
     }
 
     public static GatewayResponse toDto(Gateway g) {

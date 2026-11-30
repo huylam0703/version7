@@ -1,6 +1,7 @@
 package vn.farm.farmdevice.entity;
 
 import jakarta.persistence.*;
+import java.math.BigDecimal;
 import java.util.UUID;
 import lombok.Getter;
 import lombok.Setter;
@@ -36,6 +37,13 @@ public class Uav extends AuditableEntity {
 
     @Column(name = "MaxFlightMin")
     private Short maxFlightMin;
+
+    /** Điểm Home cố định của UAV (WGS84). Cả hai cùng null = chưa đặt. */
+    @Column(name = "HomeLat", precision = 9, scale = 6)
+    private BigDecimal homeLat;
+
+    @Column(name = "HomeLng", precision = 9, scale = 6)
+    private BigDecimal homeLng;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "Status", nullable = false, length = 15)
