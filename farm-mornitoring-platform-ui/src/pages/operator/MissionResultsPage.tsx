@@ -30,7 +30,7 @@ export function MissionResultsPage() {
                 <td className="px-3 py-2">{r.sensorCode || r.sensorNodeId}</td>
                 <td className="px-3 py-2">{r.success ? <Badge color="green">Thành công</Badge> : <Badge color="red">Thất bại</Badge>}</td>
                 <td className="px-3 py-2">
-                  {r.message || (r.success ? 'Đã thu thập dữ liệu' : 'Thu thập dữ liệu thất bại')}
+                  {r.message || r.errorCode || (r.success ? `Đã thu thập dữ liệu${r.recordsCount != null ? ` (${r.recordsCount} bản ghi)` : ''}` : 'Thu thập dữ liệu thất bại')}
                 </td>
                 <td className="px-3 py-2">{formatDate(r.collectedAt)}</td>
               </tr>

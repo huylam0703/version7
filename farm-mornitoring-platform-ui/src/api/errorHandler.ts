@@ -1,60 +1,33 @@
 import axios from 'axios'
 
+const messagesByStatus: Record<number, string> = {
+  400: 'Thông tin chưa hợp lệ. Vui lòng kiểm tra lại dữ liệu.',
+  401: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+  403: 'Tài khoản hiện không được phép thực hiện thao tác này.',
+  404: 'Không tìm thấy thông tin yêu cầu hoặc dữ liệu chưa sẵn sàng. Vui lòng thử lại.',
+  409: 'Yêu cầu đang bị xung đột với dữ liệu hiện tại. Vui lòng tải lại và thử lại.',
+  422: 'Thông tin chưa đáp ứng yêu cầu. Vui lòng kiểm tra lại dữ liệu.',
+  429: 'Hệ thống đang nhận nhiều yêu cầu. Vui lòng đợi một chút rồi thử lại.',
+  500: 'Hệ thống tạm thời gặp sự cố. Vui lòng thử lại sau.',
+  502: 'Kết nối tới dịch vụ đang gián đoạn. Vui lòng thử lại sau.',
+  503: 'Dịch vụ hiện chưa sẵn sàng. Vui lòng thử lại sau.',
+  504: 'Dịch vụ phản hồi chậm. Vui lòng thử lại sau.',
+}
+
+/** Return user-safe copy; never surface Backend response bodies or exception text. */
 export function getErrorMessage(error: unknown): string {
   if (axios.isAxiosError(error)) {
     if (!error.response) {
-      return 'Không kết nối được máy chủ.'
+      return error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT'
+        ? 'Yêu cầu mất quá nhiều thời gian. Vui lòng thử lại.'
+        : 'Không kết nối được tới hệ thống. Vui lòng kiểm tra kết nối và thử lại.'
     }
 
-    const data = error.response.data
-    const status = error.response.status
-
-    if (data?.errors) {
-      const messages = Object.values(data.errors)
-        .flat()
-        .filter(value => typeof value === 'string')
-
-      if (messages.length > 0) {
-        return messages.join('\n')
-      }
-    }
-
-    if (typeof data?.message === 'string') {
-      return data.message
-    }
-
-    if (typeof data?.detail === 'string') {
-      return data.detail
-    }
-
-    switch (status) {
-      case 400:
-        return 'Dữ liệu không hợp lệ.'
-      case 401:
-        return 'Xác thực thất bại hoặc phiên đăng nhập đã hết hạn.'
-      case 403:
-        return 'Bạn không có quyền thực hiện thao tác này.'
-      case 404:
-        return 'Không tìm thấy dữ liệu.'
-      case 409:
-        return 'Dữ liệu bị trùng hoặc xung đột.'
-      case 422:
-        return 'Dữ liệu không đáp ứng yêu cầu.'
-      case 429:
-        return 'Bạn thao tác quá nhanh, vui lòng thử lại sau.'
-      case 500:
-      case 502:
-      case 503:
-      case 504:
-        return 'Máy chủ đang gặp sự cố.'
-    }
-
-    if (typeof data?.title === 'string') {
-      return data.title
-    }
+    return messagesByStatus[error.response.status] ??
+      'Chưa thể hoàn tất yêu cầu. Vui lòng thử lại sau.'
   }
 
-  return error instanceof Error
-    ? error.message
-    : 'Đã xảy ra lỗi.'
+  // Error instances may wrap raw Backend messages, so deliberately do not use
+  // error.message here. Frontend validation messages are set directly by forms.
+  return 'Đã xảy ra sự cố khi xử lý yêu cầu. Vui lòng thử lại.'
 }

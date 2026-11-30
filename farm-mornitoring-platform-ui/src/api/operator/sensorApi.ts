@@ -1,9 +1,9 @@
 import axiosClient from '../axiosClient'
+import { listAll } from '../pagination'
 
 import type {
   SensorNodeDto,
   SensorNodeListParams,
-  SensorNodePageDto,
 } from '../../types/sensor'
 import type { SensorNode, SensorType } from '../../types'
 
@@ -47,18 +47,8 @@ export const sensorApi = {
   list: async (
     params: SensorNodeListParams = {},
   ): Promise<SensorNode[]> => {
-    const { data } = await axiosClient.get<SensorNodePageDto>(
-      '/v1/nodes',
-      {
-        params: {
-          page: 1,
-          pageSize: 100,
-          ...params,
-        },
-      },
-    )
-
-    return data.items.map(toSensorNode)
+    const data = await listAll<SensorNodeDto>('/v1/nodes', params)
+    return data.map(toSensorNode)
   },
 
   get: async (nodeId: string): Promise<SensorNode> => {

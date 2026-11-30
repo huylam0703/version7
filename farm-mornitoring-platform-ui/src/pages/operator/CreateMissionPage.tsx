@@ -1,191 +1,110 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { farmApi } from '../../api/farm-device/farmApi'
+import { zoneApi } from '../../api/farm-device/zoneApi'
 import { uavApi } from '../../api/farm-device/uavApi'
 import { gatewayApi } from '../../api/farm-device/gatewayApi'
-import { getErrorMessage, missionApi, sensorApi } from '../../api'
-import type { Farm, Gateway, SensorNode, Uav } from '../../types'
-import { Button, Card, ErrorBox, Input, PageHeader, Select, Textarea } from '../../components/Ui'
-import { MapView } from '../../components/MapView'
+import { sensorApi } from '../../api/operator/sensorApi'
+import { getErrorMessage, missionApi } from '../../api'
+import { SENSOR_TYPE_LABEL, type Farm, type Gateway, type SensorNode, type Uav, type Zone } from '../../types'
+import { Button, Card, ErrorBox, Input, PageHeader, Select } from '../../components/Ui'
+import { FarmZoneMap } from '../../components/FarmZoneMap'
+import { containsCenter, defaultFarmMapCenter, isCoordinate, namedBoundary, type Coordinates } from '../../utils/farmZoneGeometry'
+
+type MissionForm = { name: string; farmId: string; uavId: string; gatewayId: string; plannedAt: string; sensorNodeIds: string[] }
+type DraftWaypoint = { id: string; latitude: number; longitude: number; nodeIds: string[]; kind: 'node' | 'free' | 'home' | 'return' }
+
+const nodeStatusLabel: Record<string, string> = { online: 'Đang hoạt động', offline: 'Ngừng hoạt động', maintenance: 'Đang bảo trì', lost: 'Mất liên lạc' }
+const sameId = (a?: string, b?: string) => a?.trim().toLowerCase() === b?.trim().toLowerCase()
 
 export function CreateMissionPage() {
   const navigate = useNavigate()
   const [farms, setFarms] = useState<Farm[]>([])
+  const [farm, setFarm] = useState<Farm | null>(null)
   const [nodes, setNodes] = useState<SensorNode[]>([])
+  const [zones, setZones] = useState<Zone[]>([])
   const [uavs, setUavs] = useState<Uav[]>([])
   const [gateways, setGateways] = useState<Gateway[]>([])
+  const [freeWaypoints, setFreeWaypoints] = useState<Record<string, DraftWaypoint>>({})
+  const [nodeWaypointLocations, setNodeWaypointLocations] = useState<Record<string, Coordinates>>({})
+  const [routeIds, setRouteIds] = useState<string[]>([])
+  const [mapMode, setMapMode] = useState<'free' | null>(null)
+  const [zoneFilter, setZoneFilter] = useState('')
   const [error, setError] = useState('')
-  const [form, setForm] = useState({
-    name: '',
-    farmId: '',
-    uavId: '',
-    gatewayId: '',
-    scheduledAt: '',
-    notes: '',
-    sensorNodeIds: [] as string[],
-  })
+  const [loadingFarmData, setLoadingFarmData] = useState(false)
+  const [loadingGateways, setLoadingGateways] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const farmRequest = useRef(0)
+  const gatewayRequest = useRef(0)
+  const freeSequence = useRef(0)
+  const [form, setForm] = useState<MissionForm>({ name: '', farmId: '', uavId: '', gatewayId: '', plannedAt: '', sensorNodeIds: [] })
 
+  useEffect(() => { farmApi.list().then(data => setFarms(data.filter(item => item.isActive !== false))).catch(e => setError(getErrorMessage(e))) }, [])
   useEffect(() => {
-    Promise.all([
-      farmApi.list(),
-      uavApi.list(),
-      gatewayApi.list(),
-    ])
-      .then(([f, u, g]) => {
-        setFarms(f)
-        setUavs(u)
-        setGateways(g)
-      })
-      .catch((e) => setError(getErrorMessage(e)))
-  }, [])
-
-  useEffect(() => {
-    if (!form.farmId) {
-      setNodes([])
-      setForm((curr) => ({
-        ...curr,
-        sensorNodeIds: [],
-      }))
-      return
-    }
-
-    const fetchNodes = async () => {
-      try {
-        setError('')
-
-        const data = await sensorApi.list({
-          farmId: form.farmId,
-        })
-
-        setNodes(data)
-        setForm((curr) => ({
-          ...curr,
-          sensorNodeIds: [],
-        }))
-      } catch (e) {
-        setNodes([])
-        setError(getErrorMessage(e))
-      }
-    }
-
-    fetchNodes()
+    const request = ++farmRequest.current
+    if (!form.farmId) return
+    Promise.all([farmApi.get(form.farmId), zoneApi.list(form.farmId), sensorApi.list({ farmId: form.farmId }), uavApi.list(form.farmId)])
+      .then(([farmData, zoneData, nodeData, uavData]) => { if (request === farmRequest.current) { setFarm(farmData); setZones(zoneData); setNodes(nodeData.map(node => ({ ...node, zoneName: zoneData.find(zone => sameId(zone.id, node.zoneId))?.name }))); setUavs(uavData) } })
+      .catch(e => { if (request === farmRequest.current) setError(getErrorMessage(e)) })
+      .finally(() => { if (request === farmRequest.current) setLoadingFarmData(false) })
   }, [form.farmId])
+  useEffect(() => {
+    const request = ++gatewayRequest.current
+    if (!form.uavId) return
+    gatewayApi.list(form.uavId).then(data => { if (request === gatewayRequest.current) setGateways(data) }).catch(e => { if (request === gatewayRequest.current) setError(getErrorMessage(e)) }).finally(() => { if (request === gatewayRequest.current) setLoadingGateways(false) })
+  }, [form.uavId])
 
-  const selectedNodes = nodes.filter((n) => form.sensorNodeIds.includes(n.id))
-  const points = selectedNodes.filter((n) => n.latitude && n.longitude).map((n, i) => ({
-    id: n.id,
-    lat: n.latitude as number,
-    lng: n.longitude as number,
-    popup: `WP ${i + 1}: ${n.code}`,
-  }))
+  const selectedNodes = useMemo(() => form.sensorNodeIds.map(id => nodes.find(node => node.id === id)).filter((node): node is SensorNode => !!node), [form.sensorNodeIds, nodes])
+  const selectedUav = uavs.find(item => item.id === form.uavId)
+  const home: Coordinates | undefined = selectedUav && isCoordinate(selectedUav.homeLat, selectedUav.homeLng)
+    ? [selectedUav.homeLat!, selectedUav.homeLng!]
+    : undefined
+  const visibleNodes = nodes.filter(node => !zoneFilter || sameId(node.zoneId, zoneFilter))
+  const nodeWaypoints = useMemo(() => Object.fromEntries(selectedNodes.filter(node => isCoordinate(node.latitude, node.longitude)).map(node => { const point = nodeWaypointLocations[node.id] || [node.latitude as number, node.longitude as number] as Coordinates; return [`node-${node.id}`, { id: `node-${node.id}`, latitude: point[0], longitude: point[1], nodeIds: [node.id], kind: 'node' as const }] })) as Record<string, DraftWaypoint>, [selectedNodes, nodeWaypointLocations])
+  const middleWaypoints = routeIds.map(id => nodeWaypoints[id] || freeWaypoints[id]).filter((item): item is DraftWaypoint => !!item)
+  const routeWaypoints: DraftWaypoint[] = home ? [{ id: 'home', latitude: home[0], longitude: home[1], nodeIds: [], kind: 'home' }, ...middleWaypoints, { id: 'return', latitude: home[0], longitude: home[1], nodeIds: [], kind: 'return' }] : middleWaypoints
+  const waypointOrder = Object.fromEntries(routeWaypoints.map((waypoint, index) => [waypoint.id, index + 1]))
+  const farmBoundary = farm ? namedBoundary(farm) : undefined
+  const zoneBoundaries = zones.flatMap(zone => { const boundary = namedBoundary(zone); return boundary ? [boundary] : [] })
+  const mapCenter: Coordinates = isCoordinate(farm?.latitude, farm?.longitude) ? [farm!.latitude!, farm!.longitude!] : defaultFarmMapCenter
+  const mapPoints = [...nodes.filter(node => !form.sensorNodeIds.includes(node.id) && isCoordinate(node.latitude, node.longitude)).map(node => ({ id: `node-${node.id}`, lat: node.latitude!, lng: node.longitude!, kind: 'node' as const, popup: `${node.name} · ${node.zoneName || node.code}` })), ...routeWaypoints.map(waypoint => ({ id: waypoint.id, lat: waypoint.latitude, lng: waypoint.longitude, kind: waypoint.kind, draggable: waypoint.kind !== 'home' && waypoint.kind !== 'return', popup: waypoint.kind === 'home' ? 'Điểm xuất phát (Home cố định của UAV)' : waypoint.kind === 'return' ? 'Tự động quay về Home' : waypoint.kind === 'free' ? 'Waypoint bay qua' : undefined }))]
 
-  function toggleNode(id: string) {
-    setForm((curr) => ({
-      ...curr,
-      sensorNodeIds: curr.sensorNodeIds.includes(id)
-        ? curr.sensorNodeIds.filter((x) => x !== id)
-        : [...curr.sensorNodeIds, id],
-    }))
+  function pointIsValid(point: Coordinates) { return isCoordinate(point[0], point[1]) && (!farmBoundary || containsCenter(farmBoundary.polygon, point)) }
+  function toggleNode(id: string) { setForm(current => { const selected = current.sensorNodeIds.includes(id); setRouteIds(ids => selected ? ids.filter(routeId => routeId !== `node-${id}`) : [...ids, `node-${id}`]); return { ...current, sensorNodeIds: selected ? current.sensorNodeIds.filter(nodeId => nodeId !== id) : [...current.sensorNodeIds, id] } }) }
+  function addFreeWaypoint(point: Coordinates) { if (!pointIsValid(point)) return setError('Waypoint phải nằm trong ranh giới trang trại.'); const id = `free-${++freeSequence.current}`; setFreeWaypoints(current => ({ ...current, [id]: { id, latitude: point[0], longitude: point[1], nodeIds: [], kind: 'free' } })); setRouteIds(current => [...current, id]); setMapMode(null); setError('') }
+  function moveWaypoint(id: string, delta: number) { setRouteIds(current => { const index = current.indexOf(id); const next = index + delta; if (index < 0 || next < 0 || next >= current.length) return current; const result = [...current]; [result[index], result[next]] = [result[next], result[index]]; return result }) }
+  function removeWaypoint(id: string) { if (id.startsWith('node-')) return toggleNode(id.slice(5)); setFreeWaypoints(current => { const next = { ...current }; delete next[id]; return next }); setRouteIds(current => current.filter(item => item !== id)) }
+  function dragWaypoint(id: string, point: Coordinates) { if (!pointIsValid(point) || id === 'home' || id === 'return') return; if (id.startsWith('node-')) return setNodeWaypointLocations(current => ({ ...current, [id.slice(5)]: point })); if (id.startsWith('free-')) setFreeWaypoints(current => ({ ...current, [id]: { ...current[id], latitude: point[0], longitude: point[1] } })) }
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault(); setError('')
+    if (!form.name.trim()) return setError('Vui lòng nhập tên nhiệm vụ.')
+    if (!farm || !form.uavId || !form.gatewayId) return setError('Vui lòng chọn trang trại, UAV và Gateway hợp lệ.')
+    if (!home) return setError('UAV chưa có điểm Home. Vui lòng thiết lập Home trong Quản lý UAV trước khi tạo nhiệm vụ.')
+    if (!selectedNodes.length) return setError('Vui lòng chọn ít nhất một nút cảm biến.')
+    const missing = selectedNodes.find(node => !isCoordinate(node.latitude, node.longitude)); if (missing) return setError(`Nút ${missing.name} chưa có tọa độ nên không thể tạo waypoint.`)
+    if (selectedNodes.some(node => node.status !== 'online')) return setError('Chỉ có thể chọn nút cảm biến đang hoạt động (ACTIVE).')
+    if (form.plannedAt && new Date(form.plannedAt).getTime() <= Date.now()) return setError('Thời gian dự kiến phải ở tương lai.')
+    setSubmitting(true)
+    try { const created = await missionApi.create({ name: form.name.trim(), farmId: form.farmId, uavId: form.uavId, gatewayId: form.gatewayId, scheduledAt: form.plannedAt ? new Date(form.plannedAt).toISOString() : undefined, sensorNodeIds: selectedNodes.map(node => node.id), waypoints: routeWaypoints.map(waypoint => ({ latitude: waypoint.latitude, longitude: waypoint.longitude, nodeIds: waypoint.nodeIds })) }); navigate(`/missions/${created.id}`) } catch (e) { setError(getErrorMessage(e)) } finally { setSubmitting(false) }
   }
 
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    if (!form.name.trim()) {
-      setError('Vui lòng nhập tên nhiệm vụ')
-      return
-    }
-
-    if (!form.farmId || !form.uavId || !form.gatewayId) {
-      setError('Vui lòng chọn trang trại, UAV và bộ thu')
-      return
-    }
-
-    if (form.sensorNodeIds.length === 0) {
-      setError('Vui lòng chọn ít nhất một nút cảm biến')
-      return
-    }
-
-    setError('')
-    try {
-      setError('')
-
-      const invalidNode = selectedNodes.find(
-        (n) => n.latitude == null || n.longitude == null
-      )
-
-      if (invalidNode) {
-        setError(`Nút cảm biến ${invalidNode.name} chưa có tọa độ`)
-        return
-      }
-
-      const waypoints = selectedNodes.map((n, i) => ({
-        latitude: n.latitude!,
-        longitude: n.longitude!,
-        order: i + 1,
-        sensorNodeId: n.id,
-      }))
-
-      const created = await missionApi.create({
-        ...form,
-        waypoints,
-      })
-
-      navigate(`/missions/${created.id}`)
-    } catch (err) {
-      setError(getErrorMessage(err))
-    }
-  }
-
-  return (
-    <div>
-      <PageHeader title="Tạo nhiệm vụ thu thập dữ liệu" description="Chọn trang trại, nút cảm biến, UAV, bộ thu và các điểm bay. Trang này dùng để lập kế hoạch thu thập dữ liệu và không điều khiển chuyến bay." />
-      <ErrorBox message={error} />
-      <form className="grid gap-4 lg:grid-cols-2" onSubmit={onSubmit}>
-        <Card className="space-y-3">
-          <Input label="Tên nhiệm vụ" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
-          <Select label="Trang trại" value={form.farmId} onChange={(e) => setForm({ ...form, farmId: e.target.value })}>
-            <option value="">Chọn trang trại</option>
-            {farms.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-          </Select>
-          <Select label="UAV" value={form.uavId} onChange={(e) => setForm({ ...form, uavId: e.target.value })}>
-            <option value="">Chọn UAV</option>
-            {uavs.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-          </Select>
-          <Select label="Bộ thu" value={form.gatewayId} onChange={(e) => setForm({ ...form, gatewayId: e.target.value })}>
-            <option value="">Chọn bộ thu</option>
-            {gateways.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-          </Select>
-          <Input label="Thời gian dự kiến" type="datetime-local" value={form.scheduledAt} onChange={(e) => setForm({ ...form, scheduledAt: e.target.value })} />
-          <Textarea label="Ghi chú vận hành" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
-          <div>
-            <p className="mb-2 text-sm font-medium">Nút cảm biến và điểm bay</p>
-            <div className="max-h-48 space-y-1 overflow-y-auto rounded-lg border p-2">
-              {!form.farmId ? (
-                <p className="text-sm text-gray-500">
-                  Vui lòng chọn trang trại trước.
-                </p>
-              ) : nodes.length === 0 ? (
-                <p className="text-sm text-gray-500">
-                  Trang trại này chưa có nút cảm biến.
-                </p>
-              ) : (
-                nodes.map((n) => (
-                  <label key={n.id} className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={form.sensorNodeIds.includes(n.id)}
-                      onChange={() => toggleNode(n.id)}
-                    />
-                    {n.code} — {n.name}
-                  </label>
-                ))
-              )}
-            </div>
-          </div>
-          <Button type="submit">Tạo nhiệm vụ</Button>
-        </Card>
-        <MapView points={points} />
-      </form>
-    </div>
-  )
+  return <div>
+    <PageHeader title="Tạo nhiệm vụ thu thập dữ liệu" description="Chọn node cảm biến và waypoint bay qua. UAV xuất phát và tự quay về Home đã lưu trong cấu hình UAV." />
+    <ErrorBox message={error} />
+    <form className="grid gap-4 xl:grid-cols-[minmax(340px,0.85fr)_minmax(0,1.5fr)]" onSubmit={onSubmit}>
+      <Card className="space-y-4">
+        <Input label="Tên nhiệm vụ" value={form.name} onChange={event => setForm(current => ({ ...current, name: event.target.value }))} maxLength={150} required />
+        <Select label="Trang trại" value={form.farmId} onChange={event => { farmRequest.current++; setFarm(null); setNodes([]); setZones([]); setUavs([]); setGateways([]); setFreeWaypoints({}); setNodeWaypointLocations({}); setRouteIds([]); setMapMode(null); setZoneFilter(''); setLoadingFarmData(!!event.target.value); setForm(current => ({ ...current, farmId: event.target.value, uavId: '', gatewayId: '', sensorNodeIds: [] })) }} required><option value="">Chọn trang trại</option>{farms.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</Select>
+        <Select label="UAV (chỉ UAV sẵn sàng)" value={form.uavId} onChange={event => { setGateways([]); setMapMode(null); setLoadingGateways(!!event.target.value); setForm(current => ({ ...current, uavId: event.target.value, gatewayId: '' })) }} disabled={!form.farmId || loadingFarmData} required><option value="">{loadingFarmData ? 'Đang tải UAV…' : 'Chọn UAV'}</option>{uavs.filter(item => item.status === 'ready').map(item => <option key={item.id} value={item.id}>{item.name} · {item.code} · Sẵn sàng</option>)}</Select>
+        {form.uavId && <p className="-mt-2 text-xs text-muted">{home ? `Home UAV: ${home[0].toFixed(6)}, ${home[1].toFixed(6)} · lộ trình tự thêm điểm xuất phát và quay về.` : 'UAV này chưa có Home. Hãy thiết lập trong Quản lý UAV.'}</p>}
+        <Select label="Gateway (đã gắn với UAV, trạng thái sẵn sàng)" value={form.gatewayId} onChange={event => setForm(current => ({ ...current, gatewayId: event.target.value }))} disabled={!form.uavId || loadingGateways} required><option value="">{!form.uavId ? 'Chọn UAV trước' : loadingGateways ? 'Đang tải Gateway…' : 'Chọn Gateway'}</option>{gateways.filter(item => item.status === 'ready' && item.uavId === form.uavId).map(item => <option key={item.id} value={item.id}>{item.name} · {item.code} · Sẵn sàng</option>)}</Select>
+        <Input label="Thời gian dự kiến (không bắt buộc)" type="datetime-local" value={form.plannedAt} onChange={event => setForm(current => ({ ...current, plannedAt: event.target.value }))} />
+        <div><div className="mb-2 flex items-center justify-between gap-2"><p className="text-sm font-medium">Node và waypoint ({routeWaypoints.length})</p><Select aria-label="Lọc node theo phân khu" value={zoneFilter} onChange={event => setZoneFilter(event.target.value)} disabled={!form.farmId}><option value="">Tất cả phân khu</option>{zones.map(zone => <option key={zone.id} value={zone.id}>{zone.name}</option>)}</Select></div><div className="max-h-56 space-y-2 overflow-y-auto rounded-lg border border-line p-3">{!form.farmId ? <p className="text-sm text-muted">Chọn trang trại để tải node.</p> : loadingFarmData ? <p className="text-sm text-muted">Đang tải phân khu và cảm biến…</p> : visibleNodes.length === 0 ? <p className="text-sm text-muted">Không có node trong phân khu này.</p> : visibleNodes.map(node => <label key={node.id} className="flex cursor-pointer items-start gap-2 rounded-md p-1 text-sm hover:bg-surface-muted"><input className="mt-1" type="checkbox" checked={form.sensorNodeIds.includes(node.id)} onChange={() => toggleNode(node.id)} /><span className="min-w-0 flex-1"><span className="block font-medium">{node.name} <span className="font-normal text-muted">({node.code})</span></span><span className="block text-xs text-muted">{node.zoneName || 'Chưa rõ phân khu'} · {SENSOR_TYPE_LABEL[node.sensorType]} · {nodeStatusLabel[node.status]} · {isCoordinate(node.latitude, node.longitude) ? `${node.latitude}, ${node.longitude}` : 'Thiếu tọa độ'}</span></span></label>)}</div></div>
+        <div><p className="mb-2 text-sm font-medium">Lộ trình waypoint</p><ol className="space-y-1">{routeWaypoints.map((waypoint, index) => <li key={waypoint.id} className="flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand text-white">{index + 1}</span><span className="min-w-0 flex-1 truncate">{waypoint.kind === 'home' ? 'Home · điểm xuất phát' : waypoint.kind === 'return' ? 'Return · tự động quay về' : waypoint.kind === 'free' ? 'Waypoint bay qua' : selectedNodes.find(node => node.id === waypoint.nodeIds[0])?.name || 'Node'}</span>{waypoint.kind !== 'home' && waypoint.kind !== 'return' && <><Button type="button" variant="outline" disabled={index === 1 || (!home && index === 0)} onClick={() => moveWaypoint(waypoint.id, -1)}>↑</Button><Button type="button" variant="outline" disabled={index === routeWaypoints.length - 1 - (home ? 1 : 0)} onClick={() => moveWaypoint(waypoint.id, 1)}>↓</Button><Button type="button" variant="outline" onClick={() => removeWaypoint(waypoint.id)}>Bỏ</Button></>}</li>)}</ol></div>
+        <div className="flex flex-wrap gap-2"><Button type="submit" disabled={submitting || loadingFarmData || loadingGateways}>{submitting ? 'Đang tạo…' : 'Tạo nhiệm vụ'}</Button><Button type="button" variant="outline" onClick={() => navigate('/missions')}>Hủy</Button></div>
+      </Card>
+        <Card className="space-y-3"><div><h2 className="font-medium">Bản đồ và tuyến waypoint</h2><p className="text-sm text-muted">Home và Return lấy cùng tọa độ Home cố định của UAV; Home luôn đầu tuyến, Return luôn cuối tuyến.</p></div><div className="flex flex-wrap gap-2"><Button type="button" variant={mapMode === 'free' ? 'primary' : 'outline'} disabled={!form.farmId} onClick={() => setMapMode(mapMode === 'free' ? null : 'free')}>{mapMode === 'free' ? 'Hủy thêm waypoint' : 'Thêm waypoint bay qua'}</Button><span className="self-center text-xs text-muted">{mapMode ? 'Nhấn vào vị trí hợp lệ trên bản đồ.' : 'Có thể kéo marker waypoint để chỉnh vị trí; Home cố định theo UAV.'}</span></div><FarmZoneMap center={home || mapCenter} destination={home ? { point: home } : form.farmId ? { point: mapCenter } : undefined} fitBoundary={farmBoundary?.polygon} farm={farmBoundary} zones={zoneBoundaries} points={mapPoints} waypointOrder={waypointOrder} onPointClick={id => id.startsWith('node-') && toggleNode(id.slice(5))} onPointDrag={dragWaypoint} mapClickEnabled={mapMode === 'free'} onMapClick={addFreeWaypoint} height={560} /><div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted"><span className="text-orange-700">● Node thu thập</span><span className="text-blue-700">● Waypoint bay qua</span><span className="text-violet-700">● Home</span><span className="text-red-700">● Return</span></div></Card>
+    </form>
+  </div>
 }

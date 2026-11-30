@@ -138,6 +138,7 @@ services:
       - sensor-data-service
       - alert-service
       - notification-service
+      - uav-gateway-simulator
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       AUTH_JWKS_URI: http://user-auth-service:8080/.well-known/jwks.json
@@ -149,6 +150,7 @@ services:
       ReverseProxy__Clusters__sensor-data__Destinations__d1__Address: http://sensor-data-service:8080/
       ReverseProxy__Clusters__alert__Destinations__d1__Address: "http://host.docker.internal:8085/"
       ReverseProxy__Clusters__notification__Destinations__d1__Address: http://notification-service:8080/
+      ReverseProxy__Clusters__uav-simulator__Destinations__d1__Address: ${UAV_SIMULATOR_URL:-http://uav-gateway-simulator:8080}/
     ports: ["5000:8080"]
     networks:
       - farm-network

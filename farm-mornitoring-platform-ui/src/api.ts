@@ -15,6 +15,7 @@ import { mockApi } from './mockStore'
 import axiosClient from './api/axiosClient'
 import type { NotificationItem , MissionStatus } from './types'
 import { missionApi } from './api/operator/missionApi'
+import { getErrorMessage } from './api/errorHandler'
 
 // ===== Kiểu dữ liệu backend farm-device trả về =====
 type Page<T> = { items: T[]; page: number; pageSize: number; total: number }
@@ -83,13 +84,7 @@ async function firstFarmId() {
   return farms[0].farmId
 }
 
-export function getErrorMessage(error: unknown) {
-  const data = (error as { response?: { data?: { detail?: string; title?: string; message?: string } } })?.response
-    ?.data
-  if (data?.detail || data?.title || data?.message) return (data.detail || data.title || data.message) as string
-  if (error instanceof Error && error.message) return error.message
-  return 'Something went wrong'
-}
+export { getErrorMessage }
 
 // ===== Farm =====
 

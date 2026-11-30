@@ -1,8 +1,9 @@
-import { MapContainer, Marker, Popup, Polygon, TileLayer, ZoomControl, useMap } from 'react-leaflet'
+import { LayersControl, MapContainer, Marker, Popup, Polygon, Polyline, TileLayer, ZoomControl, useMap } from 'react-leaflet'
 import L from 'leaflet'
 import markerIcon from 'leaflet/dist/images/marker-icon.png'
 import markerShadow from 'leaflet/dist/images/marker-shadow.png'
 import { useEffect, type ReactNode } from 'react'
+import { UavMarker } from './UavMarker'
 
 const defaultIcon = L.icon({
   iconUrl: markerIcon,
@@ -13,16 +14,17 @@ const defaultIcon = L.icon({
 
 L.Marker.prototype.options.icon = defaultIcon
 
-function FitPoints({ points }: { points: Point[] }) {
+function FitPoints({ points, path }: { points: Point[]; path: [number, number][] }) {
   const map = useMap()
-  const signature = points
-    .map(point => `${point.id}:${point.lat}:${point.lng}`)
-    .join(',')
+  const staticPoints = points.filter(point => point.kind !== 'uav')
+  const signature = [...staticPoints.map(point => `${point.id}:${point.lat}:${point.lng}`), ...path.map(point => point.join(':'))].join(',')
 
   useEffect(() => {
-    if (points.length === 0) return
-    const bounds = L.latLngBounds(points.map((point) => [point.lat, point.lng]))
+    if (staticPoints.length === 0 && path.length === 0) return
+    const bounds = L.latLngBounds([...staticPoints.map((point) => [point.lat, point.lng] as [number, number]), ...path])
     map.fitBounds(bounds.pad(0.25))
+    // Fit only when the actual coordinates change; array props are often recreated during render.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [map, signature])
 
   return null
@@ -33,6 +35,11 @@ type Point = {
   lat: number
   lng: number
   popup?: ReactNode
+  kind?: 'uav' | 'default'
+  heading?: number
+  label?: string
+  status?: string
+  timestamp?: string
 }
 
 export function MapView({
@@ -40,25 +47,53 @@ export function MapView({
   zoom = 12,
   points = [],
   polygons = [],
+  path = [],
+  completedPath = [],
+  remainingPath = [],
   height = 420,
 }: {
   center?: [number, number]
   zoom?: number
   points?: Point[]
   polygons?: [number, number][][]
+  path?: [number, number][]
+  completedPath?: [number, number][]
+  remainingPath?: [number, number][]
   height?: number
 }) {
   return (
     <div style={{ height }} className="overflow-hidden rounded-2xl border border-line">
       <MapContainer center={center} zoom={zoom} scrollWheelZoom zoomControl={false}>
         <ZoomControl zoomInTitle="Phóng to" zoomOutTitle="Thu nhỏ" />
-        <TileLayer attribution="&copy; OpenStreetMap" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-        <FitPoints points={points} />
+        <LayersControl position="topright">
+          <LayersControl.BaseLayer name="Ảnh vệ tinh" checked>
+            <TileLayer
+              attribution="Ảnh vệ tinh &copy; Esri, Maxar, Earthstar Geographics và cộng đồng người dùng GIS"
+              url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+              maxNativeZoom={19}
+              maxZoom={22}
+            />
+          </LayersControl.BaseLayer>
+          <LayersControl.BaseLayer name="Bản đồ đường phố">
+            <TileLayer
+              attribution='&copy; Những người đóng góp cho <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+              url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+              maxNativeZoom={19}
+              maxZoom={22}
+            />
+          </LayersControl.BaseLayer>
+        </LayersControl>
+        <FitPoints points={points} path={path} />
         {polygons.map((path, index) => (
           <Polygon key={index} positions={path} pathOptions={{ color: '#c45c26', fillColor: '#c45c26', fillOpacity: 0.15 }} />
         ))}
-        {points.map((p) => (
-          <Marker key={p.id} position={[p.lat, p.lng]}>
+        {path.length > 1 && completedPath.length === 0 && remainingPath.length === 0 && <Polyline positions={path} pathOptions={{ color: '#c45c26', weight: 4, dashArray: '8 8' }} />}
+        {completedPath.length > 1 && <Polyline positions={completedPath} pathOptions={{ color: '#16a34a', weight: 5 }} />}
+        {remainingPath.length > 1 && <Polyline positions={remainingPath} pathOptions={{ color: '#2563eb', weight: 4, dashArray: '8 8' }} />}
+        {points.map((p) => p.kind === 'uav' ? (
+          <UavMarker key={p.id} position={[p.lat, p.lng]} heading={p.heading} label={p.label} status={p.status} timestamp={p.timestamp} popup={p.popup} />
+        ) : (
+          <Marker key={p.id} position={[p.lat, p.lng]} icon={defaultIcon}>
             {p.popup ? <Popup>{p.popup}</Popup> : null}
           </Marker>
         ))}
