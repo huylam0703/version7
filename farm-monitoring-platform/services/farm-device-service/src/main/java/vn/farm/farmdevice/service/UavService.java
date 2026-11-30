@@ -11,6 +11,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.farm.core.BusinessException;
+import vn.farm.farmdevice.common.GeoRules;
 import vn.farm.farmdevice.dto.DeviceDtos.CreateUavRequest;
 import vn.farm.farmdevice.dto.DeviceDtos.UavResponse;
 import vn.farm.farmdevice.dto.DeviceDtos.UpdateUavRequest;
@@ -28,6 +29,7 @@ public class UavService {
 
     @Transactional
     public UavResponse create(CreateUavRequest r) {
+        GeoRules.checkPoint(r.homeLat(), r.homeLng());
         Farm farm = farmService.getActive(r.farmId());
         String serial = r.serialNo().trim();
         if (uavs.existsBySerialNoIgnoreCase(serial))
@@ -39,6 +41,8 @@ public class UavService {
         u.setName(r.name().trim());
         u.setModel(r.model());
         u.setMaxFlightMin(r.maxFlightMin());
+        u.setHomeLat(Mappers.dec(r.homeLat()));
+        u.setHomeLng(Mappers.dec(r.homeLng()));
         return Mappers.toDto(uavs.save(u));
     }
 
@@ -68,6 +72,17 @@ public class UavService {
         if (r.name() != null) u.setName(r.name().trim());
         if (r.model() != null) u.setModel(r.model());
         if (r.maxFlightMin() != null) u.setMaxFlightMin(r.maxFlightMin());
+        if (Boolean.TRUE.equals(r.clearHome())) {
+            if (r.homeLat() != null || r.homeLng() != null)
+                throw BusinessException.invalid("VALIDATION_FAILED", "Không gửi toạ độ cùng với clearHome.");
+            u.setHomeLat(null);
+            u.setHomeLng(null);
+        } else {
+            // Gộp với giá trị đang lưu rồi kiểm tra: không cho còn lại một nửa toạ độ.
+            if (r.homeLat() != null) u.setHomeLat(Mappers.dec(r.homeLat()));
+            if (r.homeLng() != null) u.setHomeLng(Mappers.dec(r.homeLng()));
+            GeoRules.checkPoint(u.getHomeLat(), u.getHomeLng());
+        }
         if (r.status() != null && r.status() != u.getStatus()) {
             if (r.status() == UavStatus.IN_MISSION)
                 throw BusinessException.conflict("INVALID_STATE", "Trạng thái IN_MISSION do hệ thống nhiệm vụ cập nhật.");
