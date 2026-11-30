@@ -50,4 +50,7 @@ public class Alert {
     private Instant createdAt;
 
     private Boolean notificationPending;
+
+    @Column(name = "farmId")
+    private UUID farmId;
 }

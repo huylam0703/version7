@@ -1,12 +1,13 @@
 package vn.farm.alert.service;
 
-import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.criteria.Predicate;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,18 +18,21 @@ import vn.farm.alert.dto.response.AlertResponse;
 import vn.farm.alert.entity.Alert;
 import vn.farm.alert.entity.AlertSeverity;
 import vn.farm.alert.entity.AlertStatus;
+import vn.farm.alert.entity.ProcessedSensorAlertReading;
 import vn.farm.alert.mapper.AlertMapper;
 import vn.farm.alert.outbox.AlertOutboxService;
 import vn.farm.alert.repository.AlertRepository;
 import vn.farm.alert.validation.AlertValidator;
 import vn.farm.core.BusinessException;
-import vn.farm.alert.entity.ProcessedSensorAlertReading;
+import vn.farm.alert.dto.response.AlertSummaryResponse;
 
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.Collection;
+import java.util.EnumMap;
 
 @Slf4j
 @Service
@@ -45,12 +49,17 @@ public class AlertService {
 
     @Transactional(isolation = Isolation.SERIALIZABLE)
     public AlertResponse createAlert(CreateAlertRequest request) {
-        return createAlert(request, null);
+        return createAlert(request, null, null);
+    }
+
+    @Transactional(isolation = Isolation.SERIALIZABLE)
+    public AlertResponse createMissionAlert(CreateAlertRequest request, UUID farmId) {
+        return createAlert(request, null, farmId);
     }
 
     @Transactional(isolation = Isolation.SERIALIZABLE)
     public Optional<AlertResponse> createSensorAlert(
-            CreateAlertRequest request, String sensorCode) {
+            CreateAlertRequest request, String sensorCode, UUID farmId) {
 
         UUID readingId = request.getReadingId();
 
@@ -68,10 +77,11 @@ public class AlertService {
             return Optional.empty();
         }
 
-        return Optional.of(createAlert(request, sensorCode));
+        return Optional.of(createAlert(request, sensorCode, farmId));
     }
 
-    private AlertResponse createAlert(CreateAlertRequest request, String sensorCode) {
+    private AlertResponse createAlert(
+            CreateAlertRequest request, String sensorCode, UUID farmId) {
         alertValidator.validateCreate(
                 request.getNodeId(),
                 request.getMissionId(),
@@ -102,14 +112,13 @@ public class AlertService {
 
         Alert alert = alertMapper.toAlert(request);
         alert.setStatus(AlertStatus.NEW);
-
         alert.setCreatedAt(Instant.now());
 
-// Task 8: Lưu ID bản ghi cảm biến tạo ra Alert
-// Alert thủ công vẫn có readingId = null
-
+        // Task 8: Lưu ID bản ghi cảm biến tạo ra Alert
+        // Alert thủ công vẫn có readingId = null
         alert.setSensorCode(sensorCode);
         alert.setReadingId(request.getReadingId());
+        alert.setFarmId(farmId);
 
         Alert savedAlert = alertRepository.save(alert);
 
@@ -133,15 +142,47 @@ public class AlertService {
     }
 
     @Transactional(readOnly = true)
+    public AlertSummaryResponse summarize(UUID farmId) {
+        var byStatus = new EnumMap<AlertStatus, Long>(AlertStatus.class);
+        var bySeverity = new EnumMap<AlertSeverity, Long>(AlertSeverity.class);
+
+        for (AlertStatus status : AlertStatus.values()) {
+            byStatus.put(status, 0L);
+        }
+        for (AlertSeverity severity : AlertSeverity.values()) {
+            bySeverity.put(severity, 0L);
+        }
+
+        long total = 0;
+        for (var row : alertRepository.countByStatusAndSeverity(farmId)) {
+            byStatus.merge(row.getStatus(), row.getTotal(), Long::sum);
+            bySeverity.merge(row.getSeverity(), row.getTotal(), Long::sum);
+            total += row.getTotal();
+        }
+
+        return new AlertSummaryResponse(total, byStatus, bySeverity);
+    }
+
+    @Transactional(readOnly = true)
     public List<AlertResponse> getAllAlerts(
             UUID nodeId,
             UUID missionId,
             AlertStatus status,
             AlertSeverity severity,
-            String alertType) {
+            String alertType,
+            UUID farmId) {
+
+        Sort sort = Sort.by(
+                Sort.Order.desc("createdAt"),
+                Sort.Order.desc("id")
+        );
 
         return alertRepository.findAll((root, query, criteria) -> {
                     List<Predicate> filters = new ArrayList<>();
+
+                    if (farmId != null) {
+                        filters.add(criteria.equal(root.get("farmId"), farmId));
+                    }
 
                     if (nodeId != null) {
                         filters.add(criteria.equal(root.get("nodeId"), nodeId));
@@ -160,7 +201,7 @@ public class AlertService {
                     }
 
                     return criteria.and(filters.toArray(Predicate[]::new));
-                })
+                }, sort)
                 .stream()
                 .map(alertMapper::toAlertResponse)
                 .toList();
