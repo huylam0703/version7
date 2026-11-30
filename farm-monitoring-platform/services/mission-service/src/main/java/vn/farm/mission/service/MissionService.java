@@ -277,22 +277,76 @@ public class MissionService {
             int size,
             MissionStatus status
     ) {
+        return getAllMissions(
+                page,
+                size,
+                status,
+                null,
+                Sort.Direction.DESC
+        );
+    }
 
+    @Transactional(readOnly = true)
+    public Page<MissionResponse> getAllMissions(
+            int page,
+            int size,
+            MissionStatus status,
+            UUID farmId,
+            Sort.Direction direction
+    ) {
         Pageable pageable = PageRequest.of(
                 page,
                 size,
-                Sort.by(Sort.Direction.DESC, "createdAt")
+                Sort.by(direction, "createdAt")
+                        .and(Sort.by(direction, "missionId"))
         );
 
         Specification<Mission> specification =
-                (root, query, cb) ->
+                (root, query, cb) -> cb.and(
                         status == null
                                 ? cb.conjunction()
-                                : cb.equal(root.get("status"), status);
+                                : cb.equal(root.get("status"), status),
+
+                        farmId == null
+                                ? cb.conjunction()
+                                : cb.equal(root.get("farmId"), farmId)
+                );
 
         return missionRepository
                 .findAll(specification, pageable)
                 .map(missionMapper::toMissionResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public MissionSummaryResponse getMissionSummary(UUID farmId) {
+
+        List<MissionRepository.StatusCount> rows =
+                farmId == null
+                        ? missionRepository.summarizeAll()
+                        : missionRepository.summarizeByFarm(farmId);
+
+        Map<MissionStatus, Long> counts =
+                new EnumMap<>(MissionStatus.class);
+
+        for (MissionRepository.StatusCount row : rows) {
+            counts.put(row.getStatus(), row.getCount());
+        }
+
+        long total = counts.values()
+                .stream()
+                .mapToLong(Long::longValue)
+                .sum();
+
+        return new MissionSummaryResponse(
+                total,
+                counts.getOrDefault(MissionStatus.DRAFT, 0L),
+                counts.getOrDefault(MissionStatus.PLANNED, 0L),
+                counts.getOrDefault(MissionStatus.RUNNING, 0L),
+                counts.getOrDefault(MissionStatus.COMPLETED, 0L),
+                counts.getOrDefault(MissionStatus.PARTIAL, 0L),
+                counts.getOrDefault(MissionStatus.FAILED, 0L),
+                counts.getOrDefault(MissionStatus.CANCELLED, 0L)
+        );
     }
 
     @Transactional
