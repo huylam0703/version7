@@ -1,5 +1,6 @@
 package vn.farm.sensordata.domain;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import org.hibernate.annotations.Nationalized;
 
@@ -165,6 +166,7 @@ public class SensorReading {
         this.context = context;
     }
 
+    @JsonIgnore
     public ReadingContext getContext() {
         return context;
     }
