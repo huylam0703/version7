@@ -8,9 +8,11 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.repository.query.Param;
 
 import vn.farm.alert.entity.Alert;
 import vn.farm.alert.entity.AlertStatus;
+import vn.farm.alert.entity.AlertSeverity;
 
 import java.util.List;
 import java.util.Optional;
@@ -46,4 +48,18 @@ public interface AlertRepository
             String alertType,
             Collection<AlertStatus> statuses
     );
+
+    interface AlertSummaryCount {
+        AlertStatus getStatus();
+        AlertSeverity getSeverity();
+        long getTotal();
+    }
+
+    @Query("""
+        select a.status as status, a.severity as severity, count(a) as total
+        from Alert a
+        where (:farmId is null or a.farmId = :farmId)
+        group by a.status, a.severity
+        """)
+    List<AlertSummaryCount> countByStatusAndSeverity(@Param("farmId") UUID farmId);
 }

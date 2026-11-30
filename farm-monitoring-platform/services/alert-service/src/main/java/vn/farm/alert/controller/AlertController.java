@@ -13,6 +13,9 @@ import vn.farm.alert.entity.AlertSeverity;
 import vn.farm.alert.entity.AlertStatus;
 import vn.farm.alert.service.AlertService;
 import vn.farm.core.api.ApiResponse;
+import vn.farm.alert.dto.response.AlertSummaryResponse;
+
+import io.swagger.v3.oas.annotations.Operation;
 
 import java.util.List;
 import java.util.UUID;
@@ -39,17 +42,36 @@ public class AlertController {
     }
 
     @PreAuthorize("@alertAccess.canView()")
+    @Operation(
+            summary = "List alerts",
+            description = "Combines the supplied filters and returns alerts ordered by createdAt, newest first."
+    )
     @GetMapping
     public ApiResponse<List<AlertResponse>> getAllAlerts(
             @RequestParam(required = false) UUID nodeId,
             @RequestParam(required = false) UUID missionId,
             @RequestParam(required = false) AlertStatus status,
             @RequestParam(required = false) AlertSeverity severity,
-            @RequestParam(required = false) String alertType) {
+            @RequestParam(required = false) String alertType,
+        @RequestParam(name = "farmId", required = false) UUID farmId){
 
         return ApiResponse.<List<AlertResponse>>builder()
                 .message("Get alerts successfully")
-                .result(alertService.getAllAlerts(nodeId, missionId, status, severity, alertType))
+                .result(alertService.getAllAlerts(nodeId, missionId, status, severity, alertType, farmId))
+                .build();
+    }
+
+    @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR')")
+    @Operation(
+            summary = "Summarize alerts",
+            description = "Counts alerts by status and severity. Omit farmId to count alerts across all farms."
+    )
+    @GetMapping("/summary")
+    public ApiResponse<AlertSummaryResponse> getAlertSummary(
+            @RequestParam(name = "farmId", required = false) UUID farmId) {
+        return ApiResponse.<AlertSummaryResponse>builder()
+                .message("Get alert summary successfully")
+                .result(alertService.summarize(farmId))
                 .build();
     }
 
