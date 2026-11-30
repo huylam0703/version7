@@ -8,6 +8,7 @@ import type { Uav } from '../../types/uav'
 import type { Farm } from '../../types'
 import {
   Button,
+  Badge,
   Card,
   Empty,
   ErrorBox,
@@ -81,6 +82,12 @@ export function GatewaysPage() {
     u => !formFarmId || u.farmId === formFarmId
   )
 
+  const visibleItems = items.filter(gateway => {
+    if (uavId && gateway.uavId !== uavId) return false
+    if (farmId && !uavs.some(uav => uav.id === gateway.uavId && uav.farmId === farmId)) return false
+    return true
+  })
+
   async function loadMasterData() {
     try {
       const [farmData, uavData] = await Promise.all([
@@ -100,32 +107,7 @@ export function GatewaysPage() {
       setLoading(true)
       setError('')
 
-      let data: Gateway[]
-
-      if (uavId) {
-        data = await gatewayApi.list(
-          uavId,
-          status || undefined
-        )
-      } else if (farmId) {
-        const farmUavs = await uavApi.list(farmId)
-
-        const groups = await Promise.all(
-          farmUavs.map(u =>
-            gatewayApi.list(
-              u.id,
-              status || undefined
-            )
-          )
-        )
-
-        data = groups.flat()
-      } else {
-        data = await gatewayApi.list(
-          undefined,
-          status || undefined
-        )
-      }
+      const data = await gatewayApi.list(undefined, status || undefined)
 
       setItems(data)
     } catch (e) {
@@ -249,7 +231,7 @@ export function GatewaysPage() {
           form.authKey.length > 72
         ) {
           setFormError(
-            'Authentication key must contain 16–72 characters.'
+            'Khóa xác thực phải có từ 16 đến 72 ký tự.'
           )
           return
         }
@@ -345,6 +327,7 @@ export function GatewaysPage() {
       </Card>
 
       <Card>
+        <p className="mb-3 text-sm text-muted">Hiển thị {visibleItems.length} / {items.length} bộ thu</p>
         {loading ? (
           <p className="py-4 text-center">
             Đang tải bộ thu...
@@ -363,6 +346,8 @@ export function GatewaysPage() {
           </div>
         ) : items.length === 0 ? (
           <Empty text="Không tìm thấy bộ thu." />
+        ) : visibleItems.length === 0 ? (
+          <Empty text="Không có bộ thu phù hợp với bộ lọc đã chọn." />
         ) : (
           <Table
             headers={[
@@ -377,7 +362,7 @@ export function GatewaysPage() {
               'Thao tác',
             ]}
           >
-            {items.map(g => {
+            {visibleItems.map(g => {
               const linkedUav = uavs.find(
                 u => u.id === g.uavId
               )
@@ -420,9 +405,11 @@ export function GatewaysPage() {
                   </td>
 
                   <td className="px-3 py-2">
-                    {g.status
-                      ? statusLabels[g.status] || g.status
-                      : '—'}
+                    {g.status ? (
+                      <Badge color={g.status === 'ready' ? 'green' : g.status === 'in_use' ? 'blue' : g.status === 'maintenance' ? 'yellow' : 'gray'}>
+                        {statusLabels[g.status] || g.status}
+                      </Badge>
+                    ) : '—'}
                   </td>
 
                   <td className="px-3 py-2">
@@ -485,7 +472,7 @@ export function GatewaysPage() {
           />
 
           <Select
-            label="Trang trại"
+            label="Trang trại (lọc UAV)"
             value={formFarmId}
             disabled={isBusy}
             onChange={e => {
@@ -504,6 +491,7 @@ export function GatewaysPage() {
               </option>
             ))}
           </Select>
+          <p className="-mt-2 text-xs text-muted">Bộ thu được liên kết với trang trại thông qua UAV. Có thể để UAV trống nếu chưa muốn liên kết.</p>
 
           <Select
             label="UAV"
@@ -639,8 +627,7 @@ export function GatewaysPage() {
               </div>
 
               <p className="mt-2 text-xs text-gray-500">
-                Lưu khóa này ở nơi an toàn trước khi đăng ký
-                the gateway. It will not be displayed again.
+                Lưu khóa này ở nơi an toàn trước khi đăng ký. Khóa sẽ không được hiển thị lại sau khi tạo bộ thu.
               </p>
             </div>
           )}

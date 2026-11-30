@@ -1,5 +1,7 @@
 import axiosClient from '../axiosClient'
-import { mockApi } from '../../mockStore'
+import { farmApi } from '../farm-device/farmApi'
+import { gatewayApi } from '../farm-device/gatewayApi'
+import { uavApi } from '../farm-device/uavApi'
 
 import type {
   Mission,
@@ -39,69 +41,85 @@ const toFrontendWaypoints = (
     longitude: wp.lng,
     order: wp.seq,
     sensorNodeId: wp.nodeIds?.[0],
+    nodeIds: wp.nodeIds || [],
   }))
 }
 
-// Chuyển dữ liệu backend sang kiểu Mission của frontend
-const toMissionDetail = (m: MissionDetailDto): Mission => ({
-  id: m.missionId,
-  name: m.name,
-  farmId: m.farmId,
-  uavId: m.uavId,
-  gatewayId: m.gatewayId,
-  status: (
-    m.status === 'IN_PROGRESS'
-      ? 'inProgress'
-      : toMissionStatus(m.status)
-  ) as Mission['status'],
-  scheduledAt: m.plannedAt,
-  notes: m.notes,
-  waypoints: toFrontendWaypoints(m.waypoints),
-  sensorNodeIds: m.nodeIds,
-})
-
 const toMissionStatus = (status: string): MissionStatus => {
   switch (status) {
+    case 'DRAFT':
+      return 'draft'
     case 'IN_PROGRESS':
       return 'inProgress'
+    case 'RUNNING':
+      return 'running'
     case 'PLANNED':
       return 'planned'
     case 'PAUSED':
       return 'paused'
     case 'COMPLETED':
       return 'completed'
+    case 'PARTIAL':
+      return 'partial'
     case 'FAILED':
       return 'failed'
     case 'CANCELLED':
       return 'cancelled'
     default:
-      return 'planned'
+      return 'draft'
   }
 }
 
+const toMission = (m: MissionDto | MissionDetailDto): Mission => ({
+  id: m.missionId,
+  name: m.name,
+  farmId: m.farmId,
+  uavId: m.uavId,
+  gatewayId: m.gatewayId,
+  executionId: 'executionId' in m ? m.executionId : undefined,
+  status: toMissionStatus(m.status),
+  scheduledAt: m.plannedAt,
+  startedAt: 'startedAt' in m ? m.startedAt : undefined,
+  endedAt: 'endedAt' in m ? m.endedAt : undefined,
+  totalNodes: m.totalNodes,
+  successNodes: m.successNodes,
+  failedNodes: m.failedNodes,
+  notes: 'notes' in m ? m.notes : undefined,
+  waypoints: toFrontendWaypoints(m.waypoints),
+  sensorNodeIds: m.nodeIds,
+})
+
 export const missionApi = {
   list: async () => {
-    const response = await axiosClient.get<
-      MissionApiResponse<MissionPageDto>
-    >('/v1/missions', {
-      params: {
-        page: 0,
-        size: 10,
-      },
+    const firstPage = await axiosClient.get<MissionApiResponse<MissionPageDto>>('/v1/missions', {
+      params: { page: 0, size: 100 },
     })
+    const page = firstPage.data.result
+    const missions = [...page.content]
+    for (let pageNumber = 1; pageNumber < page.totalPages; pageNumber++) {
+      const response = await axiosClient.get<MissionApiResponse<MissionPageDto>>('/v1/missions', {
+        params: { page: pageNumber, size: 100 },
+      })
+      missions.push(...response.data.result.content)
+    }
 
-    const missions = response.data.result.content
+    const [farmsResult, uavsResult, gatewaysResult] = await Promise.allSettled([
+      farmApi.list(),
+      uavApi.list(),
+      gatewayApi.list(),
+    ])
+    const farms = farmsResult.status === 'fulfilled' ? farmsResult.value : []
+    const uavs = uavsResult.status === 'fulfilled' ? uavsResult.value : []
+    const gateways = gatewaysResult.status === 'fulfilled' ? gatewaysResult.value : []
+    const farmNames = new Map(farms.map(item => [item.id, item.name]))
+    const uavNames = new Map(uavs.map(item => [item.id, item.name || item.code]))
+    const gatewayNames = new Map(gateways.map(item => [item.id, item.name || item.code]))
 
-    return missions.map((m) => ({
-      id: m.missionId,
-      name: m.name,
-      farmId: m.farmId,
-      uavId: m.uavId,
-      gatewayId: m.gatewayId,
-      status: toMissionStatus(m.status),
-      scheduledAt: m.plannedAt,
-      waypoints: toFrontendWaypoints(m.waypoints),
-      sensorNodeIds: m.nodeIds,
+    return missions.map(item => ({
+      ...toMission(item),
+      farmName: farmNames.get(item.farmId),
+      uavName: uavNames.get(item.uavId),
+      gatewayName: gatewayNames.get(item.gatewayId),
     }))
   },
 
@@ -116,17 +134,7 @@ export const missionApi = {
       throw new Error('Không thể bắt đầu Mission')
     }
 
-    return {
-      id: result.missionId,
-      name: result.name,
-      farmId: result.farmId,
-      uavId: result.uavId,
-      gatewayId: result.gatewayId,
-      status: toMissionStatus(result.status),
-      scheduledAt: result.plannedAt,
-      waypoints: toFrontendWaypoints(result.waypoints),
-      sensorNodeIds: result.nodeIds,
-    }
+    return toMission(result)
   },
 
   cancel: async (id: string) => {
@@ -140,17 +148,7 @@ export const missionApi = {
       throw new Error('Không thể hủy Mission')
     }
 
-    return {
-      id: result.missionId,
-      name: result.name,
-      farmId: result.farmId,
-      uavId: result.uavId,
-      gatewayId: result.gatewayId,
-      status: toMissionStatus(result.status),
-      scheduledAt: result.plannedAt,
-      waypoints: toFrontendWaypoints(result.waypoints),
-      sensorNodeIds: result.nodeIds,
-    }
+    return toMission(result)
   },
 
   get: async (id: string) => {
@@ -162,15 +160,15 @@ export const missionApi = {
       throw new Error('Không tìm thấy thông tin Mission')
     }
 
-    return toMissionDetail(response.data.result)
+    return toMission(response.data.result)
   },
 
   create: async (
-    body: Partial<Mission> & {
+    body: Omit<Partial<Mission>, 'waypoints'> & {
       waypoints?: {
         latitude: number
         longitude: number
-        sensorNodeId?: string
+        nodeIds: string[]
       }[]
     }
   ) => {
@@ -187,9 +185,7 @@ export const missionApi = {
         seq: index + 1,
         lat: wp.latitude,
         lng: wp.longitude,
-        nodeIds: wp.sensorNodeId
-          ? [wp.sensorNodeId]
-          : [],
+        nodeIds: wp.nodeIds,
       })),
     }
 
@@ -203,17 +199,7 @@ export const missionApi = {
       throw new Error('Không tạo được Mission')
     }
 
-    return {
-      id: result.missionId,
-      name: result.name,
-      farmId: result.farmId,
-      uavId: result.uavId,
-      gatewayId: result.gatewayId,
-      status: toMissionStatus(result.status),
-      scheduledAt: result.plannedAt,
-      waypoints: toFrontendWaypoints(result.waypoints),
-      sensorNodeIds: result.nodeIds,
-    }
+    return toMission(result)
   },
 
   update: async (id: string, body: Partial<Mission>) => {
@@ -254,13 +240,6 @@ export const missionApi = {
     }
   },
 
-  updateStatus: (id: string, status: string, notes?: string) =>
-    mockApi.missions.updateStatus(
-      id,
-      toMissionStatus(status),
-      notes
-    ),
-
   results: async (id: string): Promise<MissionResult[]> => {
     const response = await axiosClient.get<
         MissionApiResponse<MissionNodeResultDto[]>
@@ -272,6 +251,8 @@ export const missionApi = {
         sensorNodeId: item.nodeId,
         success: item.result === 'SUCCESS',
         message: item.errorMessage ?? undefined,
+      errorCode: item.errorCode ?? undefined,
+      recordsCount: item.recordsCount ?? undefined,
         collectedAt: item.collectedAt ?? undefined,
     }))
     },
@@ -356,7 +337,8 @@ export const missionApi = {
       MissionApiResponse<MissionDto>
     >(`/v1/missions/${missionId}/plan`)
 
-    return response.data.result
+    if (!response.data.result) throw new Error('Không thể lập kế hoạch Mission')
+    return toMission(response.data.result)
   },
 
   executionProgress: async (

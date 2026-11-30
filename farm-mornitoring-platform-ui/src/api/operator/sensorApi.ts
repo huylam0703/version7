@@ -1,5 +1,6 @@
-import { sensorNodeApi } from '../farm-device/sensorNodeApi'
+import axiosClient from '../axiosClient'
 import { listAll } from '../pagination'
+import { sensorNodeApi } from '../farm-device/sensorNodeApi'
 
 import type {
   SensorNodeDto,
