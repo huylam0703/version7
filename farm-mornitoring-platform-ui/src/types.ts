@@ -210,7 +210,7 @@ export type MissionResult = {
   missionId: string
   sensorNodeId?: string
   sensorCode?: string
-  success: boolean
+  result: 'PENDING' | 'SUCCESS' | 'FAILED' | 'UNKNOWN'
   message?: string
   errorCode?: string
   recordsCount?: number

@@ -25,9 +25,9 @@ export const uavApi = {
       status: status?.toUpperCase(),
     })).map(toUav),
 
-  get: async (id: string): Promise<Uav> => {
+  get: async (id: string, signal?: AbortSignal): Promise<Uav> => {
     const { data } = await axiosClient.get<UavDto>(
-      `/v1/uavs/${id}`
+      `/v1/uavs/${id}`, { signal }
     )
 
     return toUav(data)

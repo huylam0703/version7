@@ -151,10 +151,10 @@ export const missionApi = {
     return toMission(result)
   },
 
-  get: async (id: string) => {
+  get: async (id: string, signal?: AbortSignal) => {
     const response = await axiosClient.get<
       MissionApiResponse<MissionDetailDto>
-    >(`/v1/missions/${id}`)
+    >(`/v1/missions/${id}`, { signal })
 
     if (!response.data.result) {
       throw new Error('Không tìm thấy thông tin Mission')
@@ -240,16 +240,19 @@ export const missionApi = {
     }
   },
 
-  results: async (id: string): Promise<MissionResult[]> => {
+  results: async (id: string, signal?: AbortSignal): Promise<MissionResult[]> => {
     const response = await axiosClient.get<
         MissionApiResponse<MissionNodeResultDto[]>
-    >(`/v1/missions/${id}/results`)
+    >(`/v1/missions/${id}/results`, { signal })
 
-    return (response.data.result ?? []).map((item) => ({
+    if (!Array.isArray(response.data.result)) throw new Error('Invalid mission results response')
+    return response.data.result.map((item) => ({
         id: item.nodeId,
         missionId: id,
         sensorNodeId: item.nodeId,
-        success: item.result === 'SUCCESS',
+        result: item.result === 'PENDING' || item.result === 'SUCCESS' || item.result === 'FAILED'
+          ? item.result
+          : 'UNKNOWN',
         message: item.errorMessage ?? undefined,
       errorCode: item.errorCode ?? undefined,
       recordsCount: item.recordsCount ?? undefined,
@@ -257,18 +260,20 @@ export const missionApi = {
     }))
     },
 
-  statusLogs: async (id: string) => {
+  statusLogs: async (id: string, signal?: AbortSignal) => {
     const response = await axiosClient.get<
       MissionApiResponse<MissionStatusLogDto[]>
-    >(`/v1/missions/${id}/status-logs`)
+    >(`/v1/missions/${id}/status-logs`, { signal })
 
-    return response.data.result ?? []
+    if (!Array.isArray(response.data.result)) throw new Error('Invalid mission history response')
+    return [...new Map(response.data.result.map(log => [log.logId, log])).values()]
+      .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
   },
 
-  progress: async (id: string) => {
+  progress: async (id: string, signal?: AbortSignal) => {
     const response = await axiosClient.get<
       MissionApiResponse<MissionProgressDto>
-    >(`/v1/missions/${id}/progress`)
+    >(`/v1/missions/${id}/progress`, { signal })
 
     const result = response.data.result
 

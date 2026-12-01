@@ -55,9 +55,11 @@ export function MissionsPage() {
                     Theo dõi
                   </Link>
 
-                  <Link className="text-brand" to={`/missions/${m.id}/edit`}>
-                    Chỉnh sửa
-                  </Link>
+                  {(m.status === 'draft' || m.status === 'planned') && (
+                    <Link className="text-brand" to={`/missions/${m.id}/edit`}>
+                      Chỉnh sửa
+                    </Link>
+                  )}
 
                   <Link className="text-brand" to={`/missions/${m.id}/results`}>
                     Kết quả

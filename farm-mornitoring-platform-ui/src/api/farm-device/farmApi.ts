@@ -38,7 +38,7 @@ const upper = (s?: string) => s?.toUpperCase().replace(/-/g, '_')
 
 export const farmApi = {
   list: async () => (await listAll<FarmDto>('/v1/farms')).map(toFarm),
-  get: async (id: string) => toFarm((await axiosClient.get<FarmDto>(`/v1/farms/${id}`)).data),
+  get: async (id: string, signal?: AbortSignal) => toFarm((await axiosClient.get<FarmDto>(`/v1/farms/${id}`, { signal })).data),
   create: async (body: Partial<Farm>) =>
     toFarm((await axiosClient.post<FarmDto>('/v1/farms', farmBody(body))).data),
   update: async (id: string, body: Partial<Farm>) =>
