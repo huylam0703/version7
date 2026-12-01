@@ -31,6 +31,7 @@ import type {
   MissionHeartbeatRequest,
   MissionResultRequest,
 } from '../../types/mission'
+import type { MissionSummary } from '../../types/dashboard'
 
 // Chuyển Waypoint từ backend sang cấu trúc frontend
 const toFrontendWaypoints = (
@@ -78,7 +79,7 @@ const toMission = (m: MissionDto | MissionDetailDto): Mission => ({
   gatewayId: m.gatewayId,
   executionId: 'executionId' in m ? m.executionId : undefined,
   status: toMissionStatus(m.status),
-  scheduledAt: m.plannedAt,
+  scheduledAt: m.plannedAt ?? undefined,
   startedAt: 'startedAt' in m ? m.startedAt : undefined,
   endedAt: 'endedAt' in m ? m.endedAt : undefined,
   totalNodes: m.totalNodes,
@@ -90,6 +91,20 @@ const toMission = (m: MissionDto | MissionDetailDto): Mission => ({
 })
 
 export const missionApi = {
+  summary: async (farmId?: string, signal?: AbortSignal) => {
+    const { data } = await axiosClient.get<MissionApiResponse<MissionSummary>>('/v1/missions/summary', {
+      params: { farmId }, signal,
+    })
+    if (!data.result) throw new Error('Không có thống kê nhiệm vụ')
+    return data.result
+  },
+  recent: async ({ farmId, size }: { farmId?: string; size: 5 | 8 }, signal?: AbortSignal): Promise<Mission[]> => {
+    const { data } = await axiosClient.get<MissionApiResponse<MissionPageDto>>('/v1/missions', {
+      params: { page: 0, size, direction: 'DESC', farmId }, signal,
+    })
+    if (!Array.isArray(data.result?.content)) throw new Error('Danh sách nhiệm vụ không hợp lệ')
+    return data.result.content.map(toMission)
+  },
   list: async () => {
     const firstPage = await axiosClient.get<MissionApiResponse<MissionPageDto>>('/v1/missions', {
       params: { page: 0, size: 100 },
@@ -234,7 +249,7 @@ export const missionApi = {
       uavId: result.uavId,
       gatewayId: result.gatewayId,
       status: toMissionStatus(result.status),
-      scheduledAt: result.plannedAt,
+      scheduledAt: result.plannedAt ?? undefined,
       waypoints: toFrontendWaypoints(result.waypoints),
       sensorNodeIds: result.nodeIds,
     }

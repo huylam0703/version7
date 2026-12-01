@@ -19,7 +19,7 @@ export type MissionDto = {
   name: string
   executionId?: string
   status: string
-  plannedAt?: string
+  plannedAt?: string | null
   totalNodes: number
   successNodes: number
   failedNodes: number
@@ -37,7 +37,7 @@ export type MissionDetailDto = {
   createdBy: string
   notes?: string
   status: string
-  plannedAt?: string
+  plannedAt?: string | null
   startedAt?: string
   endedAt?: string
   totalNodes: number

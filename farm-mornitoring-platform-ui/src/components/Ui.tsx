@@ -172,6 +172,9 @@ export function nodeStatusBadge(status: SensorNodeDto['status']) {
 
 export function alertBadge(severity?: AlertSeverity) {
   if (severity === 'critical') return <Badge color="red">Nghiêm trọng</Badge>
+  if (severity === 'high') return <Badge color="orange">Cao</Badge>
+  if (severity === 'medium') return <Badge color="yellow">Trung bình</Badge>
+  if (severity === 'low') return <Badge color="gray">Thấp</Badge>
   if (severity === 'warning') return <Badge color="orange">Cảnh báo</Badge>
   return <Badge color="yellow">Thông tin</Badge>
 }

@@ -91,7 +91,7 @@ export type SensorReading = {
   adcResolutionBits?: number
 }
 
-export type AlertSeverity = 'critical' | 'warning' | 'info'
+export type AlertSeverity = 'critical' | 'high' | 'medium' | 'low' | 'warning' | 'info'
 export type AlertStatus = 'open' | 'acknowledged' | 'closed'
 
 export type AlertItem = {

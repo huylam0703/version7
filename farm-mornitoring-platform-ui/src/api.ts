@@ -1,22 +1,14 @@
 import type {
-  AlertItem,
-  AlertSeverity,
   AlertThreshold,
   SensorType,
-  Farm,
-  Gateway,
-  Mission,
-  SensorNode,
-  Uav,
-  User,
-  Zone,
 } from './types'
 import { mockApi } from './mockStore'
 import axiosClient from './api/axiosClient'
-import type { NotificationItem , MissionStatus } from './types'
+import type { NotificationItem } from './types'
 import { missionApi } from './api/operator/missionApi'
 import { sensorCodes } from './api/operator/sensorApi'
 import { getErrorMessage } from './api/errorHandler'
+import { alertApi as liveAlertApi } from './api/alert/alertApi'
 
 // ===== Kiểu dữ liệu backend farm-device trả về =====
 type Page<T> = { items: T[]; page: number; pageSize: number; total: number }
@@ -96,47 +88,17 @@ export { getErrorMessage }
 export { sensorApi } from './api/operator/sensorApi'
 
 
-const alertSeverities = { info: 'LOW', warning: 'MEDIUM', critical: 'CRITICAL' } as const
+const alertSeverities = { info: 'LOW', warning: 'MEDIUM', critical: 'CRITICAL', low: 'LOW', medium: 'MEDIUM', high: 'HIGH' } as const
 const displaySeverity = { LOW: 'info', MEDIUM: 'warning', HIGH: 'warning', CRITICAL: 'critical' } as const
-const displayStatus = { NEW: 'open', ACKNOWLEDGED: 'acknowledged', RESOLVED: 'closed' } as const
 
 type ThresholdDto = Omit<AlertThreshold, 'sensorType' | 'severity'> & {
   sensorCode: string
   severity: keyof typeof displaySeverity
 }
 
-const alertTypeLabels: Partial<Record<string, string>> = {
-  OUT_OF_RANGE: 'Giá trị đo ngoài ngưỡng',
-  MISSION_FAILED: 'Nhiệm vụ thất bại',
-  COLLECTION_FAILED: 'Thu thập dữ liệu thất bại',
-}
-
-type AlertDto = {
-  id: string
-  nodeId: string
-  alertType: string
-  message: string
-  severity: keyof typeof displaySeverity
-  status: keyof typeof displayStatus
-  createdAt: string | null
-}
-
 export const alertApi = {
-  list: async (params?: { severity?: AlertSeverity; status?: AlertItem['status'] }): Promise<AlertItem[]> => {
-    const { data } = await axiosClient.get<{ result: AlertDto[] }>('/v1/alerts')
-    return data.result.map((alert) => ({
-      id: alert.id,
-      title: alertTypeLabels[alert.alertType] ?? alert.alertType,
-      message: alert.message,
-      sensorNodeId: alert.nodeId,
-      severity: displaySeverity[alert.severity],
-      status: displayStatus[alert.status],
-      createdAt: alert.createdAt ?? '',
-    })).filter((alert) => (!params?.severity || alert.severity === params.severity)
-      && (!params?.status || alert.status === params.status))
-  },
-  updateStatus: (id: string, status: 'acknowledged' | 'closed') =>
-    axiosClient.patch(`/v1/alerts/${id}/${status === 'closed' ? 'resolve' : 'acknowledge'}`),
+  list: liveAlertApi.list,
+  updateStatus: liveAlertApi.updateStatus,
   thresholds: async (): Promise<AlertThreshold[]> => {
     const { data } = await axiosClient.get<ThresholdDto[]>('/v1/thresholds')
     return data.map(({ sensorCode, severity, ...threshold }) => ({
@@ -175,9 +137,6 @@ export const reportApi = {
 // ===== Gateway =====
 
 
-export const dashboardApi = {
-  admin: (params?: object) => mockApi.dashboard.admin(params as { farmId?: string; range?: string }),
-  operator: () => mockApi.dashboard.operator(),
-}
+export { dashboardApi } from './api/dashboardApi'
 
 export { missionApi }
