@@ -77,7 +77,7 @@ export default function App() {
             />
             <Route path="/missions/:id" element={<Operator><MissionMonitorPage /></Operator>} />
             <Route path="/missions/:id/results" element={<Operator><MissionResultsPage /></Operator>} />
-            <Route path="/notifications" element={<NotificationsPage />} />
+            <Route path="/notifications" element={<RoleRoute roles={['ADMIN', 'OPERATOR']}><NotificationsPage /></RoleRoute>} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/403" element={<ForbiddenPage />} />
           </Route>

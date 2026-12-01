@@ -87,6 +87,7 @@ axiosClient.interceptors.response.use(
     if (
       error.response?.status !== 401 ||
       !originalRequest ||
+      originalRequest.signal?.aborted ||
       originalRequest._retry ||
       originalRequest.url?.includes('/v1/auth/login') ||
       originalRequest.url?.includes('/v1/auth/refresh') ||
@@ -111,10 +112,9 @@ axiosClient.interceptors.response.use(
 
     originalRequest._retry = true
     isRefreshing = true
+    const refreshToken = getToken('refreshToken')
 
     try {
-      const refreshToken = getToken('refreshToken')
-
       // Chưa từng đăng nhập (hoặc đã đăng xuất): không phải "hết hạn phiên"
       if (!refreshToken) {
         processQueue(error)
@@ -125,6 +125,11 @@ axiosClient.interceptors.response.use(
         '/v1/auth/refresh',
         { refreshToken }
       )
+
+      if (getToken('refreshToken') !== refreshToken) {
+        processQueue(error)
+        return Promise.reject(error)
+      }
 
       const result = response.data?.result
 
@@ -150,7 +155,7 @@ axiosClient.interceptors.response.use(
 
     } catch (refreshError) {
       processQueue(refreshError)
-      clearSession()
+      if (getToken('refreshToken') === refreshToken) clearSession()
 
       return Promise.reject(refreshError)
 

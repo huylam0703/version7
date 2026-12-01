@@ -1,104 +1,145 @@
-import { useEffect, useRef, useState } from 'react'
-import { getErrorMessage, notificationApi } from '../../api'
-import type { NotificationItem } from '../../types'
-import { Button, Card, Empty, ErrorBox, PageHeader } from '../../components/Ui'
-import { formatDate } from '../../helpers'
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useOutletContext } from 'react-router-dom'
 import { useAuth } from '../../AuthContext'
-import { disablePush, enablePush, pushAvailable, pushEnabled } from '../../pushNotifications'
+import { getNotificationError } from '../../api/notification/notificationErrors'
+import { Badge, Button, Card, Empty, ErrorBox, PageHeader } from '../../components/Ui'
+import type { NotificationsState } from '../../components/useNotifications'
+import { formatDate } from '../../helpers'
+import {
+  checkPushSupport, disablePush, enablePush, getPushState, subscribeToPushState,
+} from '../../pushNotifications'
+import { CreateNotificationModal } from './CreateNotificationModal'
 
-export function NotificationsPage() {
-  const { user } = useAuth()
-  const userId = user?.userId
-  const pushActive = Boolean(userId && pushEnabled(userId))
-  const [pushPending, setPushPending] = useState(false)
-  const [items, setItems] = useState<NotificationItem[]>([])
-  const [error, setError] = useState('')
-  const [pending, setPending] = useState(false)
-  const latestLoad = useRef(0)
-
-  async function load(showError = true) {
-    const request = ++latestLoad.current
-    try {
-      const notifications = await notificationApi.list()
-      if (request === latestLoad.current) {
-        setItems(notifications)
-        if (showError) setError('')
-      }
-    } catch (e) {
-      if (request === latestLoad.current && showError) setError(getErrorMessage(e))
-    }
+function NotificationType({ type }: { type: string }) {
+  switch (type.trim().toUpperCase()) {
+    case 'ALERT': return <Badge color="orange">Cảnh báo</Badge>
+    case 'MISSION': return <Badge color="blue">Nhiệm vụ</Badge>
+    case 'SYSTEM': return <Badge color="gray">Hệ thống</Badge>
+    default: return <Badge color="gray">{type || 'Khác'}</Badge>
   }
+}
+
+function NotificationHeader({ userId, children }: { userId: string; children: ReactNode }) {
+  const pushState = useSyncExternalStore(subscribeToPushState, () => getPushState(userId))
+  const enabled = pushState === 'enabled'
+  const needsVerification = pushState === 'unverified'
+  const [unavailable, setUnavailable] = useState<string | null>(null)
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
+  const active = useRef(false)
+  const changing = useRef(false)
 
   useEffect(() => {
-    void load()
-    const interval = window.setInterval(() => void load(false), 10000)
-    const refresh = () => void load(false)
-    window.addEventListener('notifications-changed', refresh)
-    return () => {
-      window.clearInterval(interval)
-      window.removeEventListener('notifications-changed', refresh)
-      latestLoad.current++
-    }
+    active.current = true
+    void checkPushSupport().then((message) => {
+      if (active.current) setUnavailable(message)
+    })
+    return () => { active.current = false }
   }, [])
 
-  async function togglePush() {
-    if (!userId) return
-    setPushPending(true)
-    setError('')
-    try {
-      if (pushEnabled(userId)) await disablePush(userId)
-      else await enablePush(userId)
-    } catch (error) {
-      setError(getErrorMessage(error))
-    } finally {
-      setPushPending(false)
-    }
-  }
-
-  async function change(action: () => Promise<unknown>) {
+  async function changePush(turnOff: boolean) {
+    if (changing.current) return
+    changing.current = true
     setPending(true)
     setError('')
+    setSuccess('')
     try {
-      await action()
-      window.dispatchEvent(new Event('notifications-changed'))
-      await load()
-    } catch (e) {
-      setError(getErrorMessage(e))
+      if (turnOff) await disablePush(userId)
+      else await enablePush(userId)
+      if (active.current) setSuccess(turnOff ? 'Đã tắt thông báo đẩy.' : 'Đã bật thông báo đẩy.')
+    } catch (requestError) {
+      if (active.current) setError(getNotificationError(requestError, 'push'))
     } finally {
-      setPending(false)
+      changing.current = false
+      if (active.current) setPending(false)
     }
   }
 
   return (
-    <div>
-      <PageHeader title="Thông báo"
-        actions={<div className="flex flex-wrap items-center justify-end gap-2">
-          {pushAvailable && userId && <Button variant="outline" disabled={pushPending}
-            onClick={() => void togglePush()}>{pushActive ? 'Tắt thông báo đẩy' : 'Bật thông báo đẩy'}</Button>}
-          <Button disabled={pending || !items.some((item) => !item.isRead)}
-            onClick={() => change(notificationApi.markAllRead)}>Đánh dấu tất cả là đã đọc</Button>
-        </div>} />
+    <>
+      <PageHeader title="Thông báo" actions={
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Button variant="outline" disabled={pending || (!enabled && unavailable !== '')}
+            onClick={() => void changePush(enabled)}>
+            {pending ? 'Đang xử lý…' : enabled ? 'Tắt thông báo đẩy' : 'Bật thông báo đẩy'}
+          </Button>
+          {needsVerification && (
+            <Button variant="outline" disabled={pending} onClick={() => void changePush(true)}>Tắt thông báo đẩy</Button>
+          )}
+          {children}
+        </div>
+      } />
+      {unavailable && <p className="mb-3 text-sm text-muted">{unavailable}</p>}
+      {needsVerification && !error && (
+        <ErrorBox message="Chưa xác nhận được đăng ký thông báo đẩy. Bạn có thể bật lại." />
+      )}
       <ErrorBox message={error} />
+      {success && <p role="status" className="mb-3 text-sm text-green-700">{success}</p>}
+    </>
+  )
+}
+
+export function NotificationsPage() {
+  const { user } = useAuth()
+  const { inbox, unread, sessionActive, pending, actionError, success, refresh, change, create } =
+    useOutletContext<NotificationsState>()
+  const [createOpen, setCreateOpen] = useState(false)
+  const isAdmin = user?.role === 'ADMIN'
+  const hasUnread = unread.value !== null ? unread.value > 0 : inbox.value?.some((item) => !item.isRead)
+
+  if (!sessionActive || !user) {
+    return <div><PageHeader title="Thông báo" /><ErrorBox message="Phiên đăng nhập đã kết thúc." /></div>
+  }
+
+  return (
+    <div>
+      <NotificationHeader userId={user.userId}>
+        {isAdmin && <Button onClick={() => setCreateOpen(true)}>Tạo thông báo</Button>}
+        <Button disabled={pending || !hasUnread} onClick={() => void change('read-all')}>
+          Đánh dấu tất cả là đã đọc
+        </Button>
+      </NotificationHeader>
+      <ErrorBox message={actionError} />
+      <ErrorBox message={inbox.error && (inbox.value === null ? inbox.error : 'Danh sách chưa được cập nhật. ' + inbox.error)} />
+      <ErrorBox message={unread.error && 'Chưa cập nhật được số thông báo chưa đọc. ' + unread.error} />
+      {(inbox.error || unread.error) && (
+        <div className="mb-3">
+          <Button variant="outline" onClick={refresh} disabled={inbox.loading || unread.loading || pending}>Thử lại</Button>
+        </div>
+      )}
+      {success && <p role="status" className="mb-3 text-sm text-green-700">{success}</p>}
+      {!inbox.error && (inbox.value === null || inbox.loading) && (
+        <p role="status" className="mb-3 text-sm text-muted">
+          {inbox.value === null ? 'Đang tải thông báo…' : 'Đang cập nhật thông báo…'}
+        </p>
+      )}
       <div className="space-y-2">
-        {items.length === 0 ? <Card><Empty text="Chưa có thông báo." /></Card> : items.map((n) => (
-          <Card key={n.id} className={n.isRead ? 'opacity-70' : ''}>
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="font-medium">{n.title}</p>
-                <p className="text-sm text-gray-500">{n.message}</p>
-                <p className="mt-1 text-xs text-gray-400">{formatDate(n.createdAt)}</p>
+        {inbox.value?.length === 0 && !inbox.loading && !inbox.error && <Card><Empty text="Chưa có thông báo." /></Card>}
+        {inbox.value?.map((item) => (
+          <Card key={item.id} className={item.isRead ? 'opacity-70' : ''}>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0 flex-1 break-words">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-medium">{item.title}</p>
+                  <NotificationType type={item.type} />
+                  {!item.isRead && <Badge color="green">Chưa đọc</Badge>}
+                </div>
+                <p className="whitespace-pre-wrap text-sm text-gray-500">{item.message}</p>
+                <p className="mt-1 text-xs text-gray-400">{formatDate(item.createdAt)}</p>
               </div>
               <div className="flex gap-2">
-                {!n.isRead && <Button variant="outline" disabled={pending}
-                  onClick={() => change(() => notificationApi.markRead(n.id))}>Đánh dấu đã đọc</Button>}
+                {!item.isRead && <Button variant="outline" disabled={pending}
+                  onClick={() => void change('read', item.id)}>Đánh dấu đã đọc</Button>}
                 <Button variant="ghost" disabled={pending} onClick={() => {
-                  if (window.confirm('Xóa thông báo này?')) void change(() => notificationApi.remove(n.id))
+                  if (window.confirm('Xóa thông báo này?')) void change('delete', item.id)
                 }}>Xóa</Button>
               </div>
             </div>
           </Card>
         ))}
       </div>
+      {isAdmin && createOpen && <CreateNotificationModal create={create} onClose={() => setCreateOpen(false)} />}
     </div>
   )
 }

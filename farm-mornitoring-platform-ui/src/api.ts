@@ -4,7 +4,6 @@ import type {
 } from './types'
 import { mockApi } from './mockStore'
 import axiosClient from './api/axiosClient'
-import type { NotificationItem } from './types'
 import { missionApi } from './api/operator/missionApi'
 import { sensorCodes } from './api/operator/sensorApi'
 import { getErrorMessage } from './api/errorHandler'
@@ -116,16 +115,7 @@ export const alertApi = {
   }),
 }
 
-export const notificationApi = {
-  list: async () => (await axiosClient.get<NotificationItem[]>('/v1/notifications/me')).data,
-  markRead: async (id: string) => {
-    await axiosClient.patch(`/v1/notifications/${id}/read`)
-  },
-  unreadCount: async () =>
-    (await axiosClient.get<{ unreadCount: number }>('/v1/notifications/unread-count')).data.unreadCount,
-  markAllRead: () => axiosClient.patch('/v1/notifications/read-all'),
-  remove: (id: string) => axiosClient.delete(`/v1/notifications/${id}`),
-}
+export { notificationApi } from './api/notification/notificationApi'
 
 export const reportApi = {
   summary: (_params?: object) => mockApi.reports.summary(),

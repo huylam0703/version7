@@ -28,8 +28,8 @@ export const userApi = {
     status?: string
     page?: number
     pageSize?: number
-  }): Promise<PagedResult<User>> => {
-    const { data } = await axiosClient.get<ApiResponse<PagedResult<User>>>('/v1/users', { params })
+  }, signal?: AbortSignal): Promise<PagedResult<User>> => {
+    const { data } = await axiosClient.get<ApiResponse<PagedResult<User>>>('/v1/users', { params, signal })
     return unwrap(data)
   },
 
