@@ -38,11 +38,11 @@ export const gatewayApi = {
       })
     ).map(toGateway),
 
-  get: async (id: string): Promise<Gateway> =>
+  get: async (id: string, signal?: AbortSignal): Promise<Gateway> =>
     toGateway(
       (
         await axiosClient.get<GatewayDto>(
-          `/v1/gateways/${id}`
+            `/v1/gateways/${id}`, { signal }
         )
       ).data
     ),

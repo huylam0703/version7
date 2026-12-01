@@ -256,13 +256,13 @@ const missions: Mission[] = [
 ]
 
 const results: MissionResult[] = [
-  { id: 'r1', missionId: 'm2', sensorNodeId: 'n3-1', sensorCode: 'SN-Z3-1', success: true, message: 'Đã lưu giá trị đo', collectedAt: daysAgo(1, 14) },
-  { id: 'r2', missionId: 'm2', sensorNodeId: 'n3-2', sensorCode: 'SN-Z3-2', success: true, message: 'Đã lưu giá trị đo', collectedAt: daysAgo(1, 14) },
-  { id: 'r3', missionId: 'm2', sensorNodeId: 'n4-1', sensorCode: 'SN-Z4-1', success: false, message: 'Hết thời gian chờ nút cảm biến phản hồi', collectedAt: daysAgo(1, 15) },
-  { id: 'r4', missionId: 'm1', sensorNodeId: 'n1-1', sensorCode: 'SN-Z1-1', success: true, message: 'Đã lưu một phần dữ liệu thu thập', collectedAt: daysAgo(0, 7) },
-  { id: 'r5', missionId: 'm1', sensorNodeId: 'n1-2', sensorCode: 'SN-Z1-2', success: true, message: 'Đã lưu một phần dữ liệu thu thập', collectedAt: daysAgo(0, 7) },
-  { id: 'r6', missionId: 'm4', sensorNodeId: 'n2-1', sensorCode: 'SN-Z2-1', success: false, message: 'Mất kết nối', collectedAt: daysAgo(2, 9) },
-  { id: 'r7', missionId: 'm5', sensorNodeId: 'n3-1', sensorCode: 'SN-Z3-1', success: false, message: 'Tạm dừng trước khi thu thập dữ liệu', collectedAt: daysAgo(0, 11) },
+  { id: 'r1', missionId: 'm2', sensorNodeId: 'n3-1', sensorCode: 'SN-Z3-1', result: 'SUCCESS', message: 'Đã lưu giá trị đo', collectedAt: daysAgo(1, 14) },
+  { id: 'r2', missionId: 'm2', sensorNodeId: 'n3-2', sensorCode: 'SN-Z3-2', result: 'SUCCESS', message: 'Đã lưu giá trị đo', collectedAt: daysAgo(1, 14) },
+  { id: 'r3', missionId: 'm2', sensorNodeId: 'n4-1', sensorCode: 'SN-Z4-1', result: 'FAILED', message: 'Hết thời gian chờ nút cảm biến phản hồi', collectedAt: daysAgo(1, 15) },
+  { id: 'r4', missionId: 'm1', sensorNodeId: 'n1-1', sensorCode: 'SN-Z1-1', result: 'SUCCESS', message: 'Đã lưu một phần dữ liệu thu thập', collectedAt: daysAgo(0, 7) },
+  { id: 'r5', missionId: 'm1', sensorNodeId: 'n1-2', sensorCode: 'SN-Z1-2', result: 'SUCCESS', message: 'Đã lưu một phần dữ liệu thu thập', collectedAt: daysAgo(0, 7) },
+  { id: 'r6', missionId: 'm4', sensorNodeId: 'n2-1', sensorCode: 'SN-Z2-1', result: 'FAILED', message: 'Mất kết nối', collectedAt: daysAgo(2, 9) },
+  { id: 'r7', missionId: 'm5', sensorNodeId: 'n3-1', sensorCode: 'SN-Z3-1', result: 'PENDING', message: 'Tạm dừng trước khi thu thập dữ liệu' },
 ]
 
 let seq = 100

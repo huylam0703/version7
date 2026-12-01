@@ -5,6 +5,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.web.client.RestClient;
 import tools.jackson.databind.json.JsonMapper;
 import uav_gateway_simulator.dto.request.SensorReadingRequest;
+import uav_gateway_simulator.service.TokenService;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.ArrayList;
+import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import org.springframework.web.client.HttpClientErrorException;
 
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
@@ -21,9 +27,11 @@ class SensorDataClientIntegrationTest {
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         var request = new AtomicReference<String>();
         var method = new AtomicReference<String>();
+        var authorization = new AtomicReference<String>();
         server.createContext("/api/v1/sync-batches", exchange -> {
             try (exchange) {
                 method.set(exchange.getRequestMethod());
+                authorization.set(exchange.getRequestHeaders().getFirst("Authorization"));
                 request.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
                 byte[] body = """
                         {"total":2,"validCount":1,"invalidCount":0,"duplicateCount":1,
@@ -37,7 +45,9 @@ class SensorDataClientIntegrationTest {
         server.start();
 
         try {
-            var client = new SensorDataClient(RestClient.builder(), "http://127.0.0.1:" + server.getAddress().getPort());
+            var tokens = mock(TokenService.class);
+            when(tokens.getAccessToken()).thenReturn("valid-token");
+            var client = new SensorDataClient(RestClient.builder(), tokens, "http://127.0.0.1:" + server.getAddress().getPort());
             var measured = LocalDateTime.parse("2026-11-28T03:00:00.123");
             var collected = measured.plusSeconds(2);
             var response = client.sendBatch(List.of(
@@ -48,6 +58,7 @@ class SensorDataClientIntegrationTest {
             ));
 
             assertEquals("POST", method.get());
+            assertEquals("Bearer valid-token", authorization.get());
             var readings = new JsonMapper().readTree(request.get()).get("readings");
             assertEquals(2, readings.size());
             var reading = readings.get(0);
@@ -63,6 +74,55 @@ class SensorDataClientIntegrationTest {
             assertEquals(12, reading.get("adcResolutionBits").asInt());
             assertEquals(17L, response.items().getFirst().id());
             assertEquals("DUPLICATE", response.items().getLast().status());
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void refreshesUnauthorizedTokenOnceAndReplaysIdenticalPayload() throws Exception {
+        checkUnauthorizedRetry(false);
+    }
+
+    @Test
+    void stopsAfterSecondUnauthorizedResponse() throws Exception {
+        checkUnauthorizedRetry(true);
+    }
+
+    private void checkUnauthorizedRetry(boolean alwaysUnauthorized) throws Exception {
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        var calls = new AtomicInteger();
+        var bodies = new ArrayList<String>();
+        var headers = new ArrayList<String>();
+        server.createContext("/api/v1/sync-batches", exchange -> {
+            try (exchange) {
+                headers.add(exchange.getRequestHeaders().getFirst("Authorization"));
+                bodies.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+                if (calls.incrementAndGet() == 1 || alwaysUnauthorized) {
+                    exchange.sendResponseHeaders(401, -1);
+                } else {
+                    byte[] body = "{\"total\":0,\"validCount\":0,\"invalidCount\":0,\"duplicateCount\":0,\"items\":[]}".getBytes(StandardCharsets.UTF_8);
+                    exchange.getResponseHeaders().set("Content-Type", "application/json");
+                    exchange.sendResponseHeaders(200, body.length);
+                    exchange.getResponseBody().write(body);
+                }
+            }
+        });
+        server.start();
+        try {
+            var tokens = mock(TokenService.class);
+            when(tokens.getAccessToken()).thenReturn("expired", "renewed");
+            var client = new SensorDataClient(RestClient.builder(), tokens,
+                    "http://127.0.0.1:" + server.getAddress().getPort());
+            if (alwaysUnauthorized) {
+                assertThrows(HttpClientErrorException.class, () -> client.sendBatch(List.of()));
+            } else {
+                client.sendBatch(List.of());
+            }
+            assertEquals(2, calls.get());
+            assertEquals(List.of("Bearer expired", "Bearer renewed"), headers);
+            assertEquals(bodies.getFirst(), bodies.getLast());
+            verify(tokens).invalidateToken();
         } finally {
             server.stop(0);
         }

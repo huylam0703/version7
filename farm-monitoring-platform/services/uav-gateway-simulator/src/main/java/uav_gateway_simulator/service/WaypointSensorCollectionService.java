@@ -72,6 +72,9 @@ public class WaypointSensorCollectionService {
 
                 leaseRegistry.getForWrite(executionId);
                 var delivery = sensorCollectionService.collectAndSend(readings);
+                if (delivery != SensorCollectionService.Delivery.SYNCHRONIZED) {
+                    throw new IllegalStateException("Sensor readings queued; synchronization not confirmed");
+                }
 
                 results.add(new MissionNodeProgressRequest(
                         nodeId,

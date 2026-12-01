@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { getErrorMessage, missionApi } from '../../api'
 import { telemetryApi } from '../../api/operator/telemetryApi'
+import { isMissingMissionProgress } from '../../api/operator/missionErrors'
 import { farmApi } from '../../api/farm-device/farmApi'
 import { gatewayApi } from '../../api/farm-device/gatewayApi'
 import { uavApi } from '../../api/farm-device/uavApi'
@@ -49,82 +50,113 @@ export function MissionMonitorPage() {
   const [pendingAction, setPendingAction] = useState<'plan' | 'start' | 'cancel' | null>(null)
   const [telemetry, setTelemetry] = useState<FlightTelemetry | null>(null)
   const [telemetryError, setTelemetryError] = useState('')
+  const [resources, setResources] = useState({
+    detail: 'loading', progress: 'loading', logs: 'loading', progressError: '', logsError: '',
+  })
   const missingMissionRef = useRef(false)
   const telemetryStartedAtRef = useRef<number | null>(null)
 
-  const load = useCallback(async () => {
+  const refreshRef = useRef<(() => Promise<void>) | null>(null)
+  const missionStatus = mission?.id === id ? mission?.status : undefined
+
+  useEffect(() => {
     if (!id) return
-    try {
-      setError('')
-      const data = await missionApi.get(id)
-      const [progressData, logsData, farm, uav, gateway] = await Promise.all([
-        missionApi.progress(id).catch(() => null),
-        missionApi.statusLogs(id).catch(() => []),
-        data.farmId ? farmApi.get(data.farmId).catch(() => null) : Promise.resolve(null),
-        data.uavId ? uavApi.get(data.uavId).catch(() => null) : Promise.resolve(null),
-        data.gatewayId ? gatewayApi.get(data.gatewayId).catch(() => null) : Promise.resolve(null),
-      ])
-
-      setMission({
-        ...data,
-        farmName: farm?.name,
-        uavName: uav?.name || uav?.code,
-        gatewayName: gateway?.name || gateway?.code,
-      })
-      setProgress(progressData)
-      setStatusLogs(logsData)
-    } catch (e) {
-      setError(getErrorMessage(e))
-    }
-  }, [id])
-  const missionStatus = mission?.status
-
-  useEffect(() => {
-    missingMissionRef.current = false
-    void load()
-  }, [load])
-
-  // During execution only refresh the two changing resources. Farm/UAV/Gateway
-  // names and status history are loaded once, not on every polling tick.
-  useEffect(() => {
-    if (!id || !(missionStatus === 'running' || missionStatus === 'inProgress')) return
     let disposed = false
     let timer: number | undefined
-    let delayMs = 8000
     let inFlight = false
+    let refreshRequested = false
+    let delayMs = 8000
+    let terminalAttempts = 0
+    let namesLoaded = false
+    const controller = new AbortController()
+    const { signal } = controller
+    const terminalStatuses = ['completed', 'partial', 'failed', 'cancelled']
+    missingMissionRef.current = false
+    setMission(null)
+    setProgress(null)
+    setStatusLogs([])
+    setTelemetry(null)
+    setTelemetryError('')
+    setPendingAction(null)
+    setActionLoading(false)
+    setResources({ detail: 'loading', progress: 'loading', logs: 'loading', progressError: '', logsError: '' })
+
     const refresh = async () => {
-      if (disposed || inFlight || missingMissionRef.current) return
+      if (disposed) return
+      if (inFlight) { refreshRequested = true; return }
+      if (timer) window.clearTimeout(timer)
       inFlight = true
+      let shouldContinue = true
       try {
-        const [data, progressData] = await Promise.all([
-          missionApi.get(id),
-          missionApi.progress(id).catch(() => null),
-        ])
+        const data = await missionApi.get(id, signal)
         if (disposed) return
-        setMission(current => current ? {
+        const terminal = terminalStatuses.includes(data.status)
+        // Fetch history after detail so a newly observed terminal state gets its final logs.
+        const resourcesRequest = Promise.allSettled([
+          missionApi.statusLogs(id, signal),
+          missionApi.progress(id, signal),
+        ])
+        const namesRequest = !namesLoaded ? Promise.all([
+          data.farmId ? farmApi.get(data.farmId, signal).catch(() => null) : null,
+          data.uavId ? uavApi.get(data.uavId, signal).catch(() => null) : null,
+          data.gatewayId ? gatewayApi.get(data.gatewayId, signal).catch(() => null) : null,
+        ]) : Promise.resolve(null)
+        const [[logsResult, progressResult], names] = await Promise.all([resourcesRequest, namesRequest])
+        if (disposed) return
+        const logsData = logsResult.status === 'fulfilled' ? logsResult.value : null
+        const progressData = progressResult.status === 'fulfilled' ? progressResult.value : null
+        const progressMissing = progressResult.status === 'rejected' && isMissingMissionProgress(progressResult.reason)
+        setResources({
+          detail: 'success',
+          progress: progressResult.status === 'fulfilled' ? 'success' : progressMissing ? 'empty' : 'error',
+          logs: logsResult.status === 'fulfilled' ? (logsResult.value.length ? 'success' : 'empty') : 'error',
+          progressError: progressResult.status === 'rejected' && !progressMissing ? getErrorMessage(progressResult.reason) : '',
+          logsError: logsResult.status === 'rejected' ? getErrorMessage(logsResult.reason) : '',
+        })
+        namesLoaded = true
+        setMission(current => ({
           ...data,
-          farmName: current.farmName,
-          uavName: current.uavName,
-          gatewayName: current.gatewayName,
-        } : data)
-        setProgress(progressData)
+          farmName: names ? names[0]?.name : current?.farmName,
+          uavName: names ? names[1]?.name || names[1]?.code : current?.uavName,
+          gatewayName: names ? names[2]?.name || names[2]?.code : current?.gatewayName,
+        }))
+        if (progressData !== null) setProgress(progressData)
+        else if (progressMissing) setProgress(null)
+        if (logsData !== null) setStatusLogs(logsData)
         setError('')
         delayMs = 8000
+        // Retry a failed final history request at most twice on the same timer.
+        if (terminal) {
+          terminalAttempts++
+          shouldContinue = logsData === null && terminalAttempts < 3
+        } else terminalAttempts = 0
       } catch (cause) {
         if (!disposed) {
           const status = (cause as { response?: { status?: number } })?.response?.status
           setError(getErrorMessage(cause))
-          if (status === 404) missingMissionRef.current = true
+          setResources(current => ({ ...current, detail: 'error' }))
+          if (status === 401 || status === 403 || status === 404) missingMissionRef.current = true
           else if (status === 429) delayMs = Math.min(delayMs * 2, 60000)
+          if (terminalAttempts > 0) shouldContinue = ++terminalAttempts < 3
         }
       } finally {
         inFlight = false
-        if (!disposed && !missingMissionRef.current) timer = window.setTimeout(() => { void refresh() }, delayMs)
+        if (!disposed && !missingMissionRef.current && (shouldContinue || refreshRequested)) {
+          const delay = refreshRequested ? 0 : delayMs
+          refreshRequested = false
+          timer = window.setTimeout(() => { void refresh() }, delay)
+        }
       }
     }
-    timer = window.setTimeout(() => { void refresh() }, delayMs)
-    return () => { disposed = true; if (timer) window.clearTimeout(timer) }
-  }, [id, missionStatus])
+    refreshRef.current = refresh
+    void refresh()
+    return () => {
+      disposed = true
+      controller.abort()
+      if (timer) window.clearTimeout(timer)
+      if (refreshRef.current === refresh) refreshRef.current = null
+    }
+  }, [id])
 
   useEffect(() => {
     if (!id || !missionStatus || ['draft', 'planned'].includes(missionStatus)) return
@@ -132,13 +164,14 @@ export function MissionMonitorPage() {
     let timer: number | undefined
     let delayMs = 3000
     let inFlight = false
+    const controller = new AbortController()
     const active = missionStatus === 'running' || missionStatus === 'inProgress'
     telemetryStartedAtRef.current = Date.now()
     const refresh = async () => {
       if (disposed || inFlight) return
       inFlight = true
       try {
-        const snapshot = await telemetryApi.get(id)
+        const snapshot = await telemetryApi.get(id, controller.signal)
         if (disposed) return
         setTelemetry(current => current && new Date(current.timestamp).getTime() > new Date(snapshot.timestamp).getTime() ? current : snapshot)
         setTelemetryError('')
@@ -164,12 +197,15 @@ export function MissionMonitorPage() {
     void refresh()
     return () => {
       disposed = true
+      controller.abort()
       if (timer) window.clearTimeout(timer)
     }
   }, [id, missionStatus])
 
   async function executeAction() {
     if (!id) return
+    const refresh = refreshRef.current
+    const isCurrent = () => refresh !== null && refreshRef.current === refresh
 
     try {
       setActionLoading(true)
@@ -178,12 +214,14 @@ export function MissionMonitorPage() {
       if (pendingAction === 'plan') await missionApi.plan(id)
       if (pendingAction === 'start') await missionApi.start(id)
       if (pendingAction === 'cancel') await missionApi.cancel(id)
-      await load()
+      if (isCurrent()) await refresh?.()
     } catch (e) {
-      setError(getErrorMessage(e))
+      if (isCurrent()) setError(getErrorMessage(e))
     } finally {
-      setActionLoading(false)
-      setPendingAction(null)
+      if (isCurrent()) {
+        setActionLoading(false)
+        setPendingAction(null)
+      }
     }
   }
 
@@ -224,7 +262,10 @@ export function MissionMonitorPage() {
   return (
     <div>
       <PageHeader title={mission?.name || 'Theo dõi nhiệm vụ'} description="Dữ liệu từ UAV sẽ xuất hiện khi hệ thống nhận được." />
-      <ErrorBox message={error} />
+      <ErrorBox message={error ? `${error}${resources.detail === 'error' && mission ? ' Đang hiển thị dữ liệu tải thành công gần nhất.' : ''}` : ''} />
+      {resources.detail === 'loading' && <p className="text-sm text-muted">Đang tải thông tin nhiệm vụ…</p>}
+      <ErrorBox message={resources.progressError ? `Tiến độ: ${resources.progressError}${progress ? ' Đang hiển thị dữ liệu tải thành công gần nhất.' : ''}` : ''} />
+      <ErrorBox message={resources.logsError ? `Lịch sử trạng thái: ${resources.logsError}${statusLogs.length ? ' Đang hiển thị dữ liệu tải thành công gần nhất.' : ''}` : ''} />
       {mission && (
         <Card className="mb-4 grid gap-3 sm:grid-cols-3">
           <div><p className="text-xs text-muted">Trang trại</p><p className="font-medium">{mission.farmName || mission.farmId || '—'}</p></div>
@@ -243,7 +284,7 @@ export function MissionMonitorPage() {
           value={
             progress
               ? `${progress.reachedWaypoints}/${progress.totalWaypoints}`
-              : 'Chưa có dữ liệu tiến độ'
+              : resources.progress === 'empty' ? 'Mission chưa có lượt thực thi' : resources.progress === 'error' || resources.detail === 'error' ? 'Không tải được tiến độ' : 'Đang tải tiến độ…'
           }
         />
 
@@ -252,7 +293,7 @@ export function MissionMonitorPage() {
           value={
             progress
               ? `${progress.progressPercent}%`
-              : 'Chưa có dữ liệu tiến độ'
+              : resources.progress === 'empty' ? 'Mission chưa có lượt thực thi' : resources.progress === 'error' || resources.detail === 'error' ? 'Không tải được tiến độ' : 'Đang tải tiến độ…'
           }
         />
       </div>
@@ -310,7 +351,7 @@ export function MissionMonitorPage() {
 
           {statusLogs.length === 0 ? (
             <p className="text-sm text-gray-500">
-              Chưa có lịch sử trạng thái.
+              {resources.logs === 'error' || resources.detail === 'error' ? 'Không tải được lịch sử trạng thái.' : resources.logs === 'loading' ? 'Đang tải lịch sử trạng thái…' : 'Chưa có lịch sử trạng thái.'}
             </p>
           ) : (
             <div className="overflow-x-auto">
