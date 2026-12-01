@@ -23,7 +23,15 @@ export function getErrorMessage(error: unknown): string {
         : 'Không kết nối được tới hệ thống. Vui lòng kiểm tra kết nối và thử lại.'
     }
 
-    return messagesByStatus[error.response.status] ??
+    const status = error.response.status
+    const url = error.config?.url ?? ''
+
+    // Phân biệt đăng nhập sai với phiên đăng nhập hết hạn
+    if (status === 401 && url.includes('/v1/auth/login')) {
+      return 'Email hoặc mật khẩu không chính xác.'
+    }
+
+    return messagesByStatus[status] ??
       'Chưa thể hoàn tất yêu cầu. Vui lòng thử lại sau.'
   }
 
