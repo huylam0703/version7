@@ -39,7 +39,7 @@ const NAV: NavItem[] = [
   { to: '/sensors/monitor', label: 'Giám sát cảm biến', icon: Activity, roles: ['ADMIN'], group: 'Cảm biến' },
   { to: '/sensors/history', label: 'Lịch sử dữ liệu cảm biến', icon: History, roles: ['ADMIN'], group: 'Cảm biến' },
   { to: '/sensors/compare', label: 'So sánh dữ liệu', icon: GitCompare, roles: ['ADMIN'], group: 'Cảm biến' },
-  { to: '/alerts', label: 'Quản lý cảnh báo', icon: TriangleAlert, roles: ['ADMIN'], group: 'Cảnh báo' },
+  { to: '/alerts', label: 'Quản lý cảnh báo', icon: TriangleAlert, roles: ['ADMIN', 'OPERATOR'], group: 'Cảnh báo' },
   { to: '/alerts/thresholds', label: 'Ngưỡng cảnh báo', icon: SlidersHorizontal, roles: ['ADMIN'], group: 'Cảnh báo' },
   { to: '/reports', label: 'Báo cáo', icon: FileBarChart, roles: ['ADMIN'], group: 'Quản trị' },
   { to: '/users', label: 'Quản lý người dùng', icon: Users, roles: ['ADMIN'], group: 'Quản trị' },

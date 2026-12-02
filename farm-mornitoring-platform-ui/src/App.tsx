@@ -60,7 +60,7 @@ export default function App() {
             <Route path="/sensors/monitor" element={<Admin><SensorMonitorPage /></Admin>} />
             <Route path="/sensors/history" element={<Admin><SensorHistoryPage /></Admin>} />
             <Route path="/sensors/compare" element={<Admin><ComparePage /></Admin>} />
-            <Route path="/alerts" element={<Admin><AlertsPage /></Admin>} />
+            <Route path="/alerts" element={<RoleRoute roles={['ADMIN', 'OPERATOR']}><AlertsPage /></RoleRoute>} />
             <Route path="/alerts/thresholds" element={<Admin><ThresholdsPage /></Admin>} />
             <Route path="/reports" element={<Admin><ReportsPage /></Admin>} />
             <Route path="/users" element={<Admin><UsersPage /></Admin>} />

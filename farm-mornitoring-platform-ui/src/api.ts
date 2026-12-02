@@ -1,120 +1,12 @@
-import type {
-  AlertThreshold,
-  SensorType,
-} from './types'
-import { mockApi } from './mockStore'
 import axiosClient from './api/axiosClient'
 import type { NotificationItem } from './types'
-import { missionApi } from './api/operator/missionApi'
-import { sensorCodes } from './api/operator/sensorApi'
-import { getErrorMessage } from './api/errorHandler'
-import { alertApi as liveAlertApi } from './api/alert/alertApi'
 
-// ===== Kiểu dữ liệu backend farm-device trả về =====
-type Page<T> = { items: T[]; page: number; pageSize: number; total: number }
-
-type FarmDto = {
-  farmId: string
-  name: string
-  address?: string
-  centerLat?: number
-  centerLng?: number
-  areaHa?: number
-  description?: string
-  status: string
-}
-type ZoneDto = {
-  zoneId: string
-  farmId: string
-  code: string
-  name: string
-  cropType?: string
-  centerLat?: number
-  centerLng?: number
-  status: string
-}
-type UavDto = { uavId: string; farmId: string; serialNo: string; name: string; model?: string; status: string }
-
-type MissionDetailDto = {
-  missionId: string
-  farmId: string
-  uavId: string
-  gatewayId: string
-  name: string
-  createdBy: string
-  notes?: string
-  status: string
-  plannedAt?: string
-  startedAt?: string
-  endedAt?: string
-  totalNodes: number
-  successNodes: number
-  failedNodes: number
-  waypoints?: {
-    latitude: number
-    longitude: number
-    order: number
-    sensorNodeId?: string
-  }[]
-  nodeIds?: string[]
-}
-
-
-
-// ===== Hàm dùng chung =====
-const toStatus = (active?: boolean) => (active === false ? 'INACTIVE' : 'ACTIVE')
-const lower = (s?: string) => s?.toLowerCase()
-const upper = (s?: string) => s?.toUpperCase().replace(/-/g, '_')
-
-async function listAll<T>(url: string, params?: object): Promise<T[]> {
-  const res = await axiosClient.get<Page<T>>(url, { params: { ...params, page: 1, pageSize: 100 } })
-  return res.data.items
-}
-
-async function firstFarmId() {
-  const farms = await listAll<FarmDto>('/v1/farms')
-  if (!farms.length) throw new Error('Hãy tạo ít nhất một trang trại trước.')
-  return farms[0].farmId
-}
-
-export { getErrorMessage }
-
-// ===== Farm =====
-
-
-// ===== Zone =====
-
-
+export { getErrorMessage } from './api/errorHandler'
 export { sensorApi } from './api/operator/sensorApi'
-
-
-const alertSeverities = { info: 'LOW', warning: 'MEDIUM', critical: 'CRITICAL', low: 'LOW', medium: 'MEDIUM', high: 'HIGH' } as const
-const displaySeverity = { LOW: 'info', MEDIUM: 'warning', HIGH: 'warning', CRITICAL: 'critical' } as const
-
-type ThresholdDto = Omit<AlertThreshold, 'sensorType' | 'severity'> & {
-  sensorCode: string
-  severity: keyof typeof displaySeverity
-}
-
-export const alertApi = {
-  list: liveAlertApi.list,
-  updateStatus: liveAlertApi.updateStatus,
-  thresholds: async (): Promise<AlertThreshold[]> => {
-    const { data } = await axiosClient.get<ThresholdDto[]>('/v1/thresholds')
-    return data.map(({ sensorCode, severity, ...threshold }) => ({
-      ...threshold,
-      sensorType: (Object.keys(sensorCodes) as SensorType[]).find((key) => sensorCodes[key] === sensorCode)!,
-      severity: displaySeverity[severity],
-    }))
-  },
-  saveThreshold: (body: Partial<AlertThreshold>) => axiosClient.put('/v1/thresholds', {
-    farmId: body.farmId || null,
-    sensorCode: body.sensorType && sensorCodes[body.sensorType],
-    severity: body.severity && alertSeverities[body.severity],
-    minValue: body.minValue,
-    maxValue: body.maxValue,
-  }),
-}
+export { missionApi } from './api/operator/missionApi'
+export { alertApi } from './api/alert/alertApi'
+export { dashboardApi } from './api/dashboardApi'
+export { reportApi } from './api/reportApi'
 
 export const notificationApi = {
   list: async () => (await axiosClient.get<NotificationItem[]>('/v1/notifications/me')).data,
@@ -126,17 +18,3 @@ export const notificationApi = {
   markAllRead: () => axiosClient.patch('/v1/notifications/read-all'),
   remove: (id: string) => axiosClient.delete(`/v1/notifications/${id}`),
 }
-
-export const reportApi = {
-  summary: (_params?: object) => mockApi.reports.summary(),
-}
-
-// ===== UAV =====
-
-
-// ===== Gateway =====
-
-
-export { dashboardApi } from './api/dashboardApi'
-
-export { missionApi }
