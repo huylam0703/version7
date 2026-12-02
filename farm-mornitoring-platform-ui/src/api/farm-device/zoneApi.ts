@@ -39,12 +39,12 @@ const zoneCode = (name?: string) =>
   Date.now().toString(36).slice(-4)
 
 export const zoneApi = {
-  list: async (farmId?: string) => {
-    const farms = await listAll<FarmDto>('/v1/farms')
+  list: async (farmId?: string, signal?: AbortSignal) => {
+    const farms = await listAll<FarmDto>('/v1/farms', undefined, signal)
     const targets = farmId ? farms.filter((f) => f.farmId === farmId) : farms
     const groups = await Promise.all(
       targets.map(async (f) =>
-        (await listAll<ZoneDto>(`/v1/farms/${f.farmId}/zones`)).map((z) => toZone(z, f.name)),
+        (await listAll<ZoneDto>(`/v1/farms/${f.farmId}/zones`, undefined, signal)).map((z) => toZone(z, f.name)),
       ),
     )
     return groups.flat()

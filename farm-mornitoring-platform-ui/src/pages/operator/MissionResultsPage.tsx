@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { getErrorMessage, missionApi } from '../../api'
 import type { MissionResult } from '../../types'
 import { Badge, Card, Empty, ErrorBox, PageHeader, Table } from '../../components/Ui'
@@ -91,6 +91,7 @@ export function MissionResultsPage() {
   return (
     <div>
       <PageHeader title="Kết quả nhiệm vụ" description={`Tổng số Node: ${items.length} · Thành công: ${ok} · Thất bại: ${fail} · Chờ thu thập: ${pending} · Không xác định: ${unknown}`} />
+      {id && <Link className="mb-4 inline-block text-brand" to={`/alerts?missionId=${encodeURIComponent(id)}`}>Xem cảnh báo của Mission (có thể xuất hiện sau khi Mission kết thúc)</Link>}
       <ErrorBox message={error ? `${error}${loaded ? ' Đang hiển thị dữ liệu tải thành công gần nhất.' : ''}` : ''} />
       <Card>
         {items.length === 0 ? <Empty text={error ? 'Không tải được dữ liệu nhiệm vụ hoặc kết quả.' : !loaded ? 'Đang tải kết quả nhiệm vụ…' : 'Chưa có kết quả thu thập dữ liệu.'} /> : (

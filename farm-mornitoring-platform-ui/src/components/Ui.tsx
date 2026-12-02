@@ -176,7 +176,8 @@ export function alertBadge(severity?: AlertSeverity) {
   if (severity === 'medium') return <Badge color="yellow">Trung bình</Badge>
   if (severity === 'low') return <Badge color="gray">Thấp</Badge>
   if (severity === 'warning') return <Badge color="orange">Cảnh báo</Badge>
-  return <Badge color="yellow">Thông tin</Badge>
+  if (severity === 'info') return <Badge color="yellow">Thông tin</Badge>
+  return <Badge color="gray">Không xác định</Badge>
 }
 
 export function missionBadge(status?: MissionStatus) {

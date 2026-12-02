@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { getErrorMessage, missionApi } from '../../api'
 import { telemetryApi } from '../../api/operator/telemetryApi'
 import { isMissingMissionProgress } from '../../api/operator/missionErrors'
@@ -262,6 +262,7 @@ export function MissionMonitorPage() {
   return (
     <div>
       <PageHeader title={mission?.name || 'Theo dõi nhiệm vụ'} description="Dữ liệu từ UAV sẽ xuất hiện khi hệ thống nhận được." />
+      {id && <Link className="mb-4 inline-block text-brand" to={`/alerts?missionId=${encodeURIComponent(id)}`}>Xem cảnh báo của Mission (tự cập nhật)</Link>}
       <ErrorBox message={error ? `${error}${resources.detail === 'error' && mission ? ' Đang hiển thị dữ liệu tải thành công gần nhất.' : ''}` : ''} />
       {resources.detail === 'loading' && <p className="text-sm text-muted">Đang tải thông tin nhiệm vụ…</p>}
       <ErrorBox message={resources.progressError ? `Tiến độ: ${resources.progressError}${progress ? ' Đang hiển thị dữ liệu tải thành công gần nhất.' : ''}` : ''} />

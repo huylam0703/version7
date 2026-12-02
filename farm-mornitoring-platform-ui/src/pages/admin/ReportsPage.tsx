@@ -1,28 +1,27 @@
 import { useEffect, useState } from 'react'
 import { getErrorMessage, reportApi } from '../../api'
 import type { ReportSummary } from '../../types'
-import { Card, ErrorBox, Input, PageHeader, StatCard } from '../../components/Ui'
+import { Card, ErrorBox, PageHeader, StatCard } from '../../components/Ui'
 
 export function ReportsPage() {
-  const [from, setFrom] = useState('')
-  const [to, setTo] = useState('')
+  const [loading, setLoading] = useState(true)
   const [data, setData] = useState<ReportSummary>({})
   const [error, setError] = useState('')
 
   useEffect(() => {
-    reportApi.summary({ from: from || undefined, to: to || undefined })
-      .then(setData)
-      .catch((e) => setError(getErrorMessage(e)))
-  }, [from, to])
+    const controller = new AbortController()
+    reportApi.summary(controller.signal)
+      .then(result => { if (!controller.signal.aborted) { setData(result.data); setError(result.errors.join(' ')) } })
+      .catch((e) => { if (!controller.signal.aborted) setError(getErrorMessage(e)) })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
+    return () => controller.abort()
+  }, [])
 
   return (
     <div>
       <PageHeader title="Báo cáo" description="Tổng hợp số lượng trang trại, dữ liệu đo, cảnh báo và nhiệm vụ." />
       <ErrorBox message={error} />
-      <div className="mb-4 flex max-w-md gap-2">
-        <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-        <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
-      </div>
+      {loading && <p className="mb-4 text-sm text-muted">Đang tải báo cáo…</p>}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <StatCard label="Trang trại" value={data.farmCount ?? '—'} />
         <StatCard label="Phân khu" value={data.zoneCount ?? '—'} />
@@ -32,7 +31,7 @@ export function ReportsPage() {
       </div>
       <Card className="mt-4">
         <p className="text-sm text-gray-500">
-          Trang này hiển thị số liệu tổng hợp của hệ thống. Tính năng phân tích cây trồng bằng hình ảnh hoặc AI nằm ngoài phạm vi của báo cáo.
+          Số liệu toàn hệ thống từ API tại thời điểm tải trang. Bộ lọc ngày được bỏ vì các API thống kê hiện tại chưa hỗ trợ cùng một khoảng thời gian cho tất cả chỉ số.
         </p>
       </Card>
     </div>

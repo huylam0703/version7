@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { farmApi } from '../../api/farm-device/farmApi'
 import { zoneApi } from '../../api/farm-device/zoneApi'
@@ -83,6 +84,7 @@ export function SensorHistoryPage() {
         actions={<Button disabled={visibleReadings.length === 0} onClick={() => downloadCsv('sensor-history.csv', [['Time', 'Value', 'Unit', 'Value kind', 'ADC resolution bits'], ...visibleReadings.map((r) => [r.recordedAt, String(r.value), r.unit || '', r.valueKind || '', String(r.adcResolutionBits ?? '')])])}>Xuất CSV</Button>}
       />
       <ErrorBox message={error} />
+      {nodeId && <Link className="mb-4 inline-block text-brand" to={`/alerts?nodeId=${encodeURIComponent(nodeId)}`}>Xem cảnh báo của Sensor Node</Link>}
       <div className="mb-4 grid gap-2 md:grid-cols-3 xl:grid-cols-6">
         <Select value={farmId} onChange={(e) => { setFarmId(e.target.value); setZoneId(''); setNodeId('') }}>
           <option value="">Tất cả trang trại</option>

@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { farmApi } from '../../api/farm-device/farmApi'
 import { zoneApi } from '../../api/farm-device/zoneApi'
 import { sensorNodeApi } from '../../api/farm-device/sensorNodeApi'
@@ -558,6 +559,7 @@ export function NodesPage() {
                   >
                     Chỉnh sửa
                   </button>
+                  <Link className="ml-3 text-brand" to={`/alerts?nodeId=${encodeURIComponent(n.nodeId)}`}>Cảnh báo</Link>
                 </td>
               </tr>
             ))}

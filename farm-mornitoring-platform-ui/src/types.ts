@@ -91,8 +91,8 @@ export type SensorReading = {
   adcResolutionBits?: number
 }
 
-export type AlertSeverity = 'critical' | 'high' | 'medium' | 'low' | 'warning' | 'info'
-export type AlertStatus = 'open' | 'acknowledged' | 'closed'
+export type AlertSeverity = 'critical' | 'high' | 'medium' | 'low' | 'warning' | 'info' | 'unknown'
+export type AlertStatus = 'open' | 'acknowledged' | 'closed' | 'unknown'
 
 export type AlertItem = {
   id: string
@@ -103,6 +103,9 @@ export type AlertItem = {
   farmName?: string
   zoneName?: string
   sensorNodeId?: string
+  missionId?: string
+  readingId?: string
+  alertType?: string
   createdAt: string
 }
 
