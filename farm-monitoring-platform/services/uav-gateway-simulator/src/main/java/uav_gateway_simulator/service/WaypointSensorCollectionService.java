@@ -62,7 +62,7 @@ public class WaypointSensorCollectionService {
 
                 // 2. Map JSON into Sensor Reading DTOs
                 List<SensorReadingRequest> readings =
-                        readingMapper.map(nodeId, data, waypoint);
+                        readingMapper.map(missionId, executionId, nodeId, data, waypoint);
 
                 if (readings.isEmpty()) {
                     throw new IllegalStateException(

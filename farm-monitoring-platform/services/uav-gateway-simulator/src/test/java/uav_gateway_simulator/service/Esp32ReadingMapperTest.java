@@ -11,6 +11,8 @@ import uav_gateway_simulator.dto.response.WaypointResponse;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -21,6 +23,8 @@ class Esp32ReadingMapperTest {
     private ObjectMapper objectMapper;
     private WaypointResponse waypoint;
     private UUID nodeId;
+    private final UUID missionId = UUID.randomUUID();
+    private final UUID executionId = UUID.randomUUID();
 
     @BeforeEach
     void setUp() {
@@ -51,7 +55,7 @@ class Esp32ReadingMapperTest {
                 """);
 
         List<SensorReadingRequest> readings =
-                mapper.map(nodeId, data, waypoint);
+                mapper.map(missionId, executionId, nodeId, data, waypoint);
 
         assertEquals(3, readings.size());
 
@@ -86,7 +90,7 @@ class Esp32ReadingMapperTest {
                 """);
 
         List<SensorReadingRequest> readings =
-                mapper.map(nodeId, data, waypoint);
+                mapper.map(missionId, executionId, nodeId, data, waypoint);
 
         assertEquals(2, readings.size());
 
@@ -113,7 +117,7 @@ class Esp32ReadingMapperTest {
                 """);
 
         List<SensorReadingRequest> readings =
-                mapper.map(nodeId, data, waypoint);
+                mapper.map(missionId, executionId, nodeId, data, waypoint);
 
         assertEquals(1, readings.size());
 
@@ -134,7 +138,7 @@ class Esp32ReadingMapperTest {
                 """);
 
         List<SensorReadingRequest> readings =
-                mapper.map(nodeId, data, waypoint);
+                mapper.map(missionId, executionId, nodeId, data, waypoint);
 
         assertEquals(1, readings.size());
         assertEquals(
@@ -154,7 +158,7 @@ class Esp32ReadingMapperTest {
 
         assertThrows(
                 IllegalArgumentException.class,
-                () -> mapper.map(nodeId, data, waypoint)
+                () -> mapper.map(missionId, executionId, nodeId, data, waypoint)
         );
     }
 
@@ -169,7 +173,7 @@ class Esp32ReadingMapperTest {
 
         assertThrows(
                 IllegalArgumentException.class,
-                () -> mapper.map(nodeId, data, waypoint)
+                () -> mapper.map(missionId, executionId, nodeId, data, waypoint)
         );
     }
 
@@ -184,7 +188,7 @@ class Esp32ReadingMapperTest {
 
         assertThrows(
                 IllegalArgumentException.class,
-                () -> mapper.map(nodeId, data, waypoint)
+                () -> mapper.map(missionId, executionId, nodeId, data, waypoint)
         );
     }
 
@@ -199,7 +203,7 @@ class Esp32ReadingMapperTest {
 
         assertThrows(
                 IllegalArgumentException.class,
-                () -> mapper.map(nodeId, data, waypoint)
+                () -> mapper.map(missionId, executionId, nodeId, data, waypoint)
         );
     }
 
@@ -215,7 +219,7 @@ class Esp32ReadingMapperTest {
 
         assertThrows(
                 IllegalArgumentException.class,
-                () -> mapper.map(nodeId, data, waypoint)
+                () -> mapper.map(missionId, executionId, nodeId, data, waypoint)
         );
     }
 
@@ -224,7 +228,7 @@ class Esp32ReadingMapperTest {
     void shouldRejectNullData() {
         assertThrows(
                 IllegalArgumentException.class,
-                () -> mapper.map(nodeId, null, waypoint)
+                () -> mapper.map(missionId, executionId, nodeId, null, waypoint)
         );
     }
 
@@ -239,7 +243,7 @@ class Esp32ReadingMapperTest {
 
         assertThrows(
                 IllegalArgumentException.class,
-                () -> mapper.map(null, data, waypoint)
+                () -> mapper.map(missionId, executionId, null, data, waypoint)
         );
     }
 
@@ -256,7 +260,7 @@ class Esp32ReadingMapperTest {
 
         assertThrows(
                 IllegalArgumentException.class,
-                () -> mapper.map(nodeId, data, waypoint)
+                () -> mapper.map(missionId, executionId, nodeId, data, waypoint)
         );
     }
 
@@ -271,7 +275,7 @@ class Esp32ReadingMapperTest {
                 """);
 
         List<SensorReadingRequest> readings =
-                mapper.map(nodeId, data, waypoint);
+                mapper.map(missionId, executionId, nodeId, data, waypoint);
 
         assertEquals(1, readings.size());
 
@@ -293,7 +297,7 @@ class Esp32ReadingMapperTest {
                 """);
 
         List<SensorReadingRequest> readings =
-                mapper.map(nodeId, data, waypoint);
+                mapper.map(missionId, executionId, nodeId, data, waypoint);
 
         for (SensorReadingRequest reading : readings) {
             assertEquals(
@@ -342,6 +346,8 @@ class Esp32ReadingMapperTest {
             String valueKind,
             Integer adcResolutionBits
     ) {
+        assertEquals(missionId, reading.missionId());
+        assertEquals(executionId, reading.executionId());
         assertEquals(sensorType, reading.sensorType());
 
         assertEquals(
@@ -357,5 +363,33 @@ class Esp32ReadingMapperTest {
                 adcResolutionBits,
                 reading.adcResolutionBits()
         );
+    }
+
+    @Test
+    void keepsConcurrentMissionsOnTheSameNodeIsolated() throws Exception {
+        var data = objectMapper.readTree("{\"temperature\":30,\"humidity\":60,\"light\":0}");
+        try (var executor = Executors.newFixedThreadPool(4)) {
+            var tasks = IntStream.range(0, 40).mapToObj(index ->
+                    (java.util.concurrent.Callable<Void>) () -> {
+                        var mission = UUID.randomUUID();
+                        var execution = UUID.randomUUID();
+                        var readings = mapper.map(mission, execution, nodeId, data, waypoint);
+                        assertEquals(3, readings.size());
+                        for (var reading : readings) {
+                            assertEquals(mission, reading.missionId());
+                            assertEquals(execution, reading.executionId());
+                            assertEquals(nodeId.toString(), reading.nodeId());
+                        }
+                        return null;
+                    }).toList();
+            for (var future : executor.invokeAll(tasks)) future.get();
+        }
+    }
+
+    @Test
+    void refusesToMapNewMissionReadingsWithoutExecutionContext() {
+        var data = objectMapper.readTree("{\"temperature\":30}");
+        assertThrows(IllegalArgumentException.class, () -> mapper.map(null, executionId, nodeId, data, waypoint));
+        assertThrows(IllegalArgumentException.class, () -> mapper.map(missionId, null, nodeId, data, waypoint));
     }
 }

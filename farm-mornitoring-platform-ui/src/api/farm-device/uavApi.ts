@@ -19,11 +19,11 @@ const toUav = (u: UavDto): Uav => ({
 })
 
 export const uavApi = {
-  list: async (farmId?: string, status?: UavStatus): Promise<Uav[]> =>
+  list: async (farmId?: string, status?: UavStatus, signal?: AbortSignal): Promise<Uav[]> =>
     (await listAll<UavDto>('/v1/uavs', {
       farmId: farmId || undefined,
       status: status?.toUpperCase(),
-    })).map(toUav),
+    }, signal)).map(toUav),
 
   get: async (id: string, signal?: AbortSignal): Promise<Uav> => {
     const { data } = await axiosClient.get<UavDto>(

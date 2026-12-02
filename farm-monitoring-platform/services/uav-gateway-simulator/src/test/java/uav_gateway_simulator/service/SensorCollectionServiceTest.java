@@ -60,7 +60,8 @@ class SensorCollectionServiceTest {
         service = new SensorCollectionService(sensorDataClient, outbox);
         var time = LocalDateTime.parse("2026-11-28T03:00:00.123");
         batch = List.of(new SensorReadingRequest("node-1", "WATER_LEVEL", 1000d,
-                time, time.plusSeconds(1), 10.03, 105.78, "ADC_COUNT", "ADC_RAW", 12));
+                time, time.plusSeconds(1), 10.03, 105.78, "ADC_COUNT", "ADC_RAW", 12,
+                UUID.randomUUID(), UUID.randomUUID()));
     }
 
     @Test
@@ -263,6 +264,66 @@ class SensorCollectionServiceTest {
 
     private SyncResponse valid() {
         return new SyncResponse(1, 1, 0, 0, List.of(new SyncItem(0, "VALID", 1L)));
+    }
+
+    @Test
+    void outboxRoundTripRetainsBothIdsAndReadsLegacyEntriesWithoutInventingContext() throws IOException {
+        var entry = outbox.saveAndClaim(batch);
+        assertEquals(batch, outbox.read(entry));
+        var serialized = mapper.readTree(Files.readString(entry)).get(0);
+        assertEquals(batch.getFirst().missionId().toString(), serialized.get("missionId").asString());
+        assertEquals(batch.getFirst().executionId().toString(), serialized.get("executionId").asString());
+        outbox.acknowledge(entry);
+        outbox.release(entry);
+
+        var legacy = directory.resolve("legacy.json");
+        Files.writeString(legacy, """
+                [{"nodeId":"legacy-node","sensorType":"LIGHT","sensorValue":0,
+                  "measuredAt":"2026-11-28T03:00:00.123","collectedAt":"2026-11-28T03:00:01.123",
+                  "latitude":10.03,"longitude":105.78,"unit":"lux","valueKind":"PHYSICAL",
+                  "adcResolutionBits":null}]
+                """);
+        var oldBatch = outbox.read(legacy);
+        assertNull(oldBatch.getFirst().missionId());
+        assertNull(oldBatch.getFirst().executionId());
+        when(sensorDataClient.sendBatch(oldBatch)).thenReturn(valid());
+        service.retryPending();
+        verify(sensorDataClient).sendBatch(oldBatch);
+        assertFalse(Files.exists(legacy));
+    }
+
+    @Test
+    void concurrentCollectorsKeepMissionContextThroughOutboxAndUpload() throws Exception {
+        var nodeId = UUID.randomUUID();
+        var firstMission = UUID.randomUUID();
+        var secondMission = UUID.randomUUID();
+        var firstExecution = UUID.randomUUID();
+        var secondExecution = UUID.randomUUID();
+        var esp32 = mock(Esp32Client.class);
+        var waypoint = new WaypointResponse(UUID.randomUUID(), 1, new BigDecimal("10.03"),
+                new BigDecimal("105.78"), null, null, List.of(nodeId));
+        when(esp32.readByNodeId(nodeId)).thenReturn(mapper.readTree("{\"temperature\":28.5}"));
+        var sent = new java.util.concurrent.ConcurrentLinkedQueue<SensorReadingRequest>();
+        var barrier = new java.util.concurrent.CyclicBarrier(2);
+        when(sensorDataClient.sendBatch(anyList())).thenAnswer(invocation -> {
+            List<SensorReadingRequest> readings = invocation.getArgument(0);
+            sent.addAll(readings);
+            barrier.await(5, SECONDS);
+            return valid();
+        });
+        var collector = new WaypointSensorCollectionService(esp32, new Esp32ReadingMapper(), service,
+                mock(MissionCancellationService.class), mock(RecoveryLeaseRegistry.class));
+        try (var executor = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            var first = executor.submit(() -> collector.collect(firstMission, firstExecution, waypoint));
+            var second = executor.submit(() -> collector.collect(secondMission, secondExecution, waypoint));
+            assertEquals("SUCCESS", first.get(10, SECONDS).getFirst().result());
+            assertEquals("SUCCESS", second.get(10, SECONDS).getFirst().result());
+        }
+        assertEquals(2, sent.size());
+        assertTrue(sent.stream().anyMatch(reading -> firstMission.equals(reading.missionId()) && firstExecution.equals(reading.executionId())));
+        assertTrue(sent.stream().anyMatch(reading -> secondMission.equals(reading.missionId()) && secondExecution.equals(reading.executionId())));
+        assertTrue(sent.stream().allMatch(reading -> nodeId.toString().equals(reading.nodeId())));
+        assertEquals(0, countFiles(".json"));
     }
 
     private SyncResponse duplicate() {

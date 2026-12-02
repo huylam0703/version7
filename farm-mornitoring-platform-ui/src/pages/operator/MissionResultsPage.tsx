@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { getErrorMessage, missionApi } from '../../api'
-import type { MissionResult } from '../../types'
+import { getErrorMessage, missionApi, sensorApi } from '../../api'
+import type { Mission, MissionResult } from '../../types'
+import { MissionReadingsPanel } from '../../components/MissionReadingsPanel'
+import { usePollingResource } from '../../hooks/usePollingResource'
 import { Badge, Card, Empty, ErrorBox, PageHeader, Table } from '../../components/Ui'
 import { formatDate } from '../../helpers'
 
@@ -27,6 +29,13 @@ function resultMessage(item: MissionResult) {
 
 export function MissionResultsPage() {
   const { id } = useParams()
+  const [missionSnapshot, setMissionSnapshot] = useState<Mission | null>(null)
+  const mission = missionSnapshot?.id === id ? missionSnapshot : null
+  const nodeLoader = useCallback((signal: AbortSignal) => mission?.farmId
+    ? sensorApi.list({ farmId: mission.farmId }, signal) : Promise.resolve([]), [mission?.farmId])
+  const nodeResource = usePollingResource(JSON.stringify([id, mission?.farmId]), nodeLoader, 0)
+  const nodes = nodeResource.data ?? []
+  const nodeNames = new Map(nodes.flatMap(node => [[node.id, node.name], [node.code, node.name]]))
   const [snapshot, setSnapshot] = useState<{
     missionId?: string
     items: MissionResult[]
@@ -50,6 +59,7 @@ export function MissionResultsPage() {
       try {
         const mission = await missionApi.get(id, controller.signal)
         if (disposed) return
+        setMissionSnapshot(mission)
         // Read results after detail, including a successful final read for terminal missions.
         resource = 'Kết quả nhiệm vụ'
         const results = await missionApi.results(id, controller.signal)
@@ -98,7 +108,7 @@ export function MissionResultsPage() {
           <Table headers={['Nút cảm biến', 'Kết quả', 'Thông tin', 'Thời gian']}>
             {items.map((r) => (
               <tr key={r.id}>
-                <td className="px-3 py-2">{r.sensorCode || r.sensorNodeId}</td>
+                <td className="px-3 py-2">{(r.sensorNodeId && nodeNames.get(r.sensorNodeId)) || r.sensorCode || r.sensorNodeId}</td>
                 <td className="px-3 py-2"><Badge color={resultDisplay[r.result].color}>{resultDisplay[r.result].label}</Badge></td>
                 <td className="px-3 py-2">
                   {resultMessage(r)}
@@ -109,6 +119,8 @@ export function MissionResultsPage() {
           </Table>
         )}
       </Card>
+      {nodeResource.error && <ErrorBox message={`Không tải được tên Sensor Node: ${nodeResource.error}`} />}
+      {mission && <MissionReadingsPanel key={mission.id} mission={mission} results={items} nodes={nodes} />}
     </div>
   )
 }

@@ -105,23 +105,27 @@ export const missionApi = {
     if (!Array.isArray(data.result?.content)) throw new Error('Danh sách nhiệm vụ không hợp lệ')
     return data.result.content.map(toMission)
   },
-  list: async () => {
+  list: async (signal?: AbortSignal, includeNames = true) => {
     const firstPage = await axiosClient.get<MissionApiResponse<MissionPageDto>>('/v1/missions', {
       params: { page: 0, size: 100 },
+      signal,
     })
     const page = firstPage.data.result
     const missions = [...page.content]
     for (let pageNumber = 1; pageNumber < page.totalPages; pageNumber++) {
       const response = await axiosClient.get<MissionApiResponse<MissionPageDto>>('/v1/missions', {
         params: { page: pageNumber, size: 100 },
+        signal,
       })
       missions.push(...response.data.result.content)
     }
 
+    if (!includeNames) return missions.map(toMission)
+
     const [farmsResult, uavsResult, gatewaysResult] = await Promise.allSettled([
-      farmApi.list(),
-      uavApi.list(),
-      gatewayApi.list(),
+      farmApi.list(signal),
+      uavApi.list(undefined, undefined, signal),
+      gatewayApi.list(undefined, undefined, signal),
     ])
     const farms = farmsResult.status === 'fulfilled' ? farmsResult.value : []
     const uavs = uavsResult.status === 'fulfilled' ? uavsResult.value : []

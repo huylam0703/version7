@@ -1,10 +1,14 @@
 export type ReadingFilter = {
+  missionId?: string
+  executionId?: string
+  nodeId?: string
+  zoneId?: string
   farmId?: string
   sensorType?: string
   from?: string
   to?: string
   validationStatus?: 'VALID' | 'INVALID'
-  valueKind?: 'PHYSICAL' | 'ADC_RAW'
+  valueKind?: 'PHYSICAL' | 'CONVERTED' | 'ADC_RAW'
 }
 
 export type ReadingView = {
@@ -13,7 +17,7 @@ export type ReadingView = {
   sensorType: string
   sensorValue: number
   unit: string | null
-  valueKind: 'PHYSICAL' | 'ADC_RAW' | null
+  valueKind: 'PHYSICAL' | 'CONVERTED' | 'ADC_RAW' | null
   adcResolutionBits: number | null
   measuredAt: string
   collectedAt: string | null

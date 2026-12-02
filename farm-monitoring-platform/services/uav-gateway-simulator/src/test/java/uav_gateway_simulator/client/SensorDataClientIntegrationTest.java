@@ -16,6 +16,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -50,11 +51,13 @@ class SensorDataClientIntegrationTest {
             var client = new SensorDataClient(RestClient.builder(), tokens, "http://127.0.0.1:" + server.getAddress().getPort());
             var measured = LocalDateTime.parse("2026-11-28T03:00:00.123");
             var collected = measured.plusSeconds(2);
+            var missionId = UUID.randomUUID();
+            var executionId = UUID.randomUUID();
             var response = client.sendBatch(List.of(
                     new SensorReadingRequest("node-1", "WATER_LEVEL", 0d, measured, collected,
-                            10.03, 105.78, "ADC_COUNT", "ADC_RAW", 12),
+                            10.03, 105.78, "ADC_COUNT", "ADC_RAW", 12, missionId, executionId),
                     new SensorReadingRequest("node-1", "SOIL_MOISTURE", 2425d, measured, collected,
-                            10.03, 105.78, "ADC_COUNT", "ADC_RAW", 12)
+                            10.03, 105.78, "ADC_COUNT", "ADC_RAW", 12, missionId, executionId)
             ));
 
             assertEquals("POST", method.get());
@@ -72,6 +75,10 @@ class SensorDataClientIntegrationTest {
             assertEquals("ADC_COUNT", reading.get("unit").asString());
             assertEquals("ADC_RAW", reading.get("valueKind").asString());
             assertEquals(12, reading.get("adcResolutionBits").asInt());
+            for (var item : readings) {
+                assertEquals(missionId.toString(), item.get("missionId").asString());
+                assertEquals(executionId.toString(), item.get("executionId").asString());
+            }
             assertEquals(17L, response.items().getFirst().id());
             assertEquals("DUPLICATE", response.items().getLast().status());
         } finally {
