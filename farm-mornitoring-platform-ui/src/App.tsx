@@ -26,6 +26,7 @@ import { NotificationsPage } from './pages/shared/NotificationsPage'
 import { SettingsPage } from './pages/shared/SettingsPage'
 import { ForbiddenPage } from './pages/shared/ForbiddenPage'
 import { MissionEditPage } from './pages/operator/MissionEditPage'
+import { FlightMonitoringPage } from './pages/operator/FlightMonitoringPage'
 import ForbiddenListener from './components/ForbiddenListener'
 import SessionExpiredListener from './components/SessionExpiredListener'
 
@@ -59,15 +60,16 @@ export default function App() {
             <Route path="/sensors/monitor" element={<Admin><SensorMonitorPage /></Admin>} />
             <Route path="/sensors/history" element={<Admin><SensorHistoryPage /></Admin>} />
             <Route path="/sensors/compare" element={<Admin><ComparePage /></Admin>} />
-            <Route path="/alerts" element={<Admin><AlertsPage /></Admin>} />
+            <Route path="/alerts" element={<RoleRoute roles={['ADMIN', 'OPERATOR']}><AlertsPage /></RoleRoute>} />
             <Route path="/alerts/thresholds" element={<Admin><ThresholdsPage /></Admin>} />
             <Route path="/reports" element={<Admin><ReportsPage /></Admin>} />
             <Route path="/users" element={<Admin><UsersPage /></Admin>} />
             <Route path="/operator" element={<Operator><OperatorDashboardPage /></Operator>} />
             <Route path="/nodes" element={<RoleRoute roles={['ADMIN', 'OPERATOR']}><NodesPage /></RoleRoute>} />
-            <Route path="/uavs" element={<Operator><UavsPage /></Operator>} />
-            <Route path="/gateways" element={<Operator><GatewaysPage /></Operator>} />
+            <Route path="/uavs" element={<RoleRoute roles={['ADMIN', 'OPERATOR']}><UavsPage /></RoleRoute>} />
+            <Route path="/gateways" element={<RoleRoute roles={['ADMIN', 'OPERATOR']}><GatewaysPage /></RoleRoute>} />
             <Route path="/missions" element={<Operator><MissionsPage /></Operator>} />
+            <Route path="/flight-monitoring" element={<Operator><FlightMonitoringPage /></Operator>} />
             <Route path="/missions/new" element={<Operator><CreateMissionPage /></Operator>} />
             <Route
               path="/missions/:id/edit"
@@ -75,7 +77,7 @@ export default function App() {
             />
             <Route path="/missions/:id" element={<Operator><MissionMonitorPage /></Operator>} />
             <Route path="/missions/:id/results" element={<Operator><MissionResultsPage /></Operator>} />
-            <Route path="/notifications" element={<NotificationsPage />} />
+            <Route path="/notifications" element={<RoleRoute roles={['ADMIN', 'OPERATOR']}><NotificationsPage /></RoleRoute>} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/403" element={<ForbiddenPage />} />
           </Route>

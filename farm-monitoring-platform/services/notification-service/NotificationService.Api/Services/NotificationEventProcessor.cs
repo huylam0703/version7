@@ -31,14 +31,25 @@ public sealed class NotificationEventProcessor(
 
         foreach (var target in targets)
         {
-            database.Notifications.Add(new Notification
+            var notification = new Notification
             {
                 UserId = target.UserId,
                 SourceEventId = notificationEvent.EventId,
                 Title = notificationEvent.Title,
                 Message = notificationEvent.Message,
                 Type = notificationEvent.EventType == "alert.created" ? "ALERT" : "MISSION"
-            });
+            };
+            database.Notifications.Add(notification);
+            if (configuration.GetValue("Push:Enabled", false))
+            {
+                var subscriptions = await database.PushSubscriptions
+                    .Where(s => s.UserId == target.UserId).Select(s => s.Id).ToListAsync(cancellationToken);
+                database.PushDeliveries.AddRange(subscriptions.Select(id => new PushDelivery
+                {
+                    NotificationId = notification.Id,
+                    SubscriptionId = id
+                }));
+            }
             if (configuration.GetValue("Email:Enabled", false))
                 database.NotificationEmails.Add(new NotificationEmail
                 {
@@ -52,7 +63,7 @@ public sealed class NotificationEventProcessor(
 
         try
         {
-            // One SaveChanges transaction commits the receipt, web notifications and email jobs together.
+            // Commit the receipt, inbox entries and delivery jobs together.
             await database.SaveChangesAsync(cancellationToken);
         }
         catch (DbUpdateException exception) when (exception.InnerException is SqlException { Number: 2601 or 2627 })

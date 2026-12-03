@@ -1,5 +1,6 @@
-import { sensorNodeApi } from '../farm-device/sensorNodeApi'
+import axiosClient from '../axiosClient'
 import { listAll } from '../pagination'
+import { sensorNodeApi } from '../farm-device/sensorNodeApi'
 
 import type {
   SensorNodeDto,
@@ -98,8 +99,10 @@ async function loadReadings(
   const pages = await Promise.all([primary, legacy])
 
   return pages.flat().flatMap((reading) => {
+    // Malformed/null rows must never become a fabricated zero or crash the monitor.
+    if (!reading || !reading.nodeId) return []
     const type = toSensorType(reading.sensorType)
-    if (!type) return []
+    if (!type || typeof reading.sensorValue !== 'number' || !Number.isFinite(reading.sensorValue)) return []
 
     return [{
       id: String(reading.id),

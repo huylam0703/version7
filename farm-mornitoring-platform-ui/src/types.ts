@@ -91,8 +91,8 @@ export type SensorReading = {
   adcResolutionBits?: number
 }
 
-export type AlertSeverity = 'critical' | 'warning' | 'info'
-export type AlertStatus = 'open' | 'acknowledged' | 'closed'
+export type AlertSeverity = 'critical' | 'high' | 'medium' | 'low' | 'warning' | 'info' | 'unknown'
+export type AlertStatus = 'open' | 'acknowledged' | 'closed' | 'unknown'
 
 export type AlertItem = {
   id: string
@@ -103,6 +103,9 @@ export type AlertItem = {
   farmName?: string
   zoneName?: string
   sensorNodeId?: string
+  missionId?: string
+  readingId?: string
+  alertType?: string
   createdAt: string
 }
 
@@ -143,6 +146,8 @@ export type Uav = {
   longitude?: number
   farmId?: string
   maxFlightMin?: number
+  homeLat?: number
+  homeLng?: number
 }
 
 export type Gateway = {
@@ -173,10 +178,12 @@ export type Waypoint = {
   longitude: number
   order: number
   sensorNodeId?: string
+  nodeIds?: string[]
 }
 
 export type Mission = {
   id: string
+  executionId?: string
   name: string
   farmId?: string
   farmName?: string
@@ -186,7 +193,12 @@ export type Mission = {
   gatewayName?: string
   status: MissionStatus
   scheduledAt?: string
+  startedAt?: string
+  endedAt?: string
   notes?: string
+  totalNodes?: number
+  successNodes?: number
+  failedNodes?: number
   waypointProgress?: number
   collectionProgress?: number
   batteryPercent?: number
@@ -201,8 +213,10 @@ export type MissionResult = {
   missionId: string
   sensorNodeId?: string
   sensorCode?: string
-  success: boolean
+  result: 'PENDING' | 'SUCCESS' | 'FAILED' | 'UNKNOWN'
   message?: string
+  errorCode?: string
+  recordsCount?: number
   collectedAt?: string
 }
 

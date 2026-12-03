@@ -5,7 +5,6 @@ import { Button, Card, ErrorBox, Input, PageHeader } from '../../components/Ui'
 
 export function SettingsPage() {
   const { user, refreshUser } = useAuth()
-  const isAdmin = user?.role === 'ADMIN'
 
   const [fullName, setFullName] = useState(user?.fullName || '')
   const [phone, setPhone] = useState(user?.phone || '')
@@ -47,8 +46,19 @@ export function SettingsPage() {
           <ErrorBox message={error} />
           {message ? <p className="text-sm text-green-700">{message}</p> : null}
           <Input label="Email" value={user?.email || ''} disabled />
-          <Input label="Họ và tên" value={fullName} onChange={(e) => setFullName(e.target.value)} disabled={!isAdmin} />
-          <Input label="Số điện thoại" value={phone} onChange={(e) => setPhone(e.target.value)} disabled={!isAdmin} />
+          <Input
+            label="Họ và tên"
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+            disabled={saving}
+          />
+
+          <Input
+            label="Số điện thoại"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            disabled={saving}
+          />
           
           <Button type="submit" disabled={saving}>
             {saving ? 'Đang lưu...' : 'Lưu'}

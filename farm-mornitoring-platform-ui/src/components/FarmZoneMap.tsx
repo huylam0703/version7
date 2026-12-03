@@ -4,7 +4,7 @@ import markerIcon from 'leaflet/dist/images/marker-icon.png'
 import markerShadow from 'leaflet/dist/images/marker-shadow.png'
 import 'leaflet-draw'
 import 'leaflet-draw/dist/leaflet.draw.css'
-import { LayersControl, MapContainer, Marker, Polygon, Popup, TileLayer, ZoomControl, useMap, useMapEvents } from 'react-leaflet'
+import { LayersControl, MapContainer, Marker, Polygon, Polyline, Popup, TileLayer, ZoomControl, useMap, useMapEvents } from 'react-leaflet'
 import { satelliteTiles } from '../utils/mapTiles'
 import type { Polygon as GeoPolygon } from 'geojson'
 import { defaultFarmMapCenter, leafletRings, readBoundary, type Coordinates } from '../utils/farmZoneGeometry'
@@ -45,12 +45,27 @@ const nodeLocationPin = L.divIcon({
   iconSize: [20, 20],
   iconAnchor: [10, 10],
 })
+const waypointPin = (order?: number, color = '#c45c26') => L.divIcon({
+  className: '',
+  html: `<span style="display:flex;align-items:center;justify-content:center;width:28px;height:28px;border:3px solid white;border-radius:50%;background:${color};color:white;font-size:12px;font-weight:700;box-shadow:0 1px 5px #0008">${order ?? ''}</span>`,
+  iconSize: [28, 28],
+  iconAnchor: [14, 14],
+})
 const farmStyle = { color: '#f59e0b', fillOpacity: 0.08, weight: 3 }
 const zoneStyle = { color: '#38bdf8', fillOpacity: 0.16, weight: 2 }
 const draftStyle = { color: '#34d399', fillOpacity: 0.25, weight: 3 }
 
 type NamedBoundary = { id: string; name: string; polygon: GeoPolygon }
-type MapPoint = { id: string; lat: number; lng: number; popup?: string }
+type MapPoint = { id: string; lat: number; lng: number; popup?: string; kind?: 'node' | 'free' | 'home' | 'return'; draggable?: boolean }
+
+function MapClickPicker({ enabled, onPick }: { enabled?: boolean; onPick?: (point: Coordinates) => void }) {
+  useMapEvents({
+    click: ({ latlng }) => {
+      if (enabled) onPick?.([latlng.lat, L.Util.wrapNum(latlng.lng, [-180, 180], true)])
+    },
+  })
+  return null
+}
 type BoundaryEditor = {
   value?: string | null
   onChange: (value: string | null) => void
@@ -199,7 +214,8 @@ function NodeLocationMarker({ point, onChange }: {
 
 export function FarmZoneMap({
   center, fitBoundary, fitPoints, points = [], farm, zones = [], editor, onPickCenter, destination,
-  selectedZoneId, nodeLocation, onNodeLocationChange, height = 420,
+  selectedZoneId, nodeLocation, onNodeLocationChange, height = 420, onPointClick, onPointDrag,
+  onPickWaypoint, mapClickEnabled, onMapClick, waypointOrder = {},
 }: {
   center: Coordinates
   fitBoundary?: GeoPolygon
@@ -214,6 +230,12 @@ export function FarmZoneMap({
   nodeLocation?: Coordinates
   onNodeLocationChange?: (point: Coordinates) => void
   height?: number
+  onPointClick?: (id: string) => void
+  onPointDrag?: (id: string, point: Coordinates) => void
+  onPickWaypoint?: (point: Coordinates) => void
+  mapClickEnabled?: boolean
+  onMapClick?: (point: Coordinates) => void
+  waypointOrder?: Record<string, number>
 }) {
   const [satelliteError, setSatelliteError] = useState(false)
   const [picking, setPicking] = useState(false)
@@ -223,6 +245,27 @@ export function FarmZoneMap({
     if (active) setPicking(false)
   }, [])
   const pickLocation = onNodeLocationChange ?? onPickCenter
+  const handleBoundaryClick = useCallback((event: L.LeafletMouseEvent) => {
+    // Leaflet polygons consume the click before the map-level handlers can see it.
+    // Forward the exact click coordinate to the active picker instead.
+    L.DomEvent.stopPropagation(event.originalEvent)
+    const point: Coordinates = [
+      event.latlng.lat,
+      L.Util.wrapNum(event.latlng.lng, [-180, 180], true),
+    ]
+
+    if (picking) {
+      event.target.closePopup()
+      pickLocation?.(point)
+      setPicking(false)
+      return
+    }
+
+    if (mapClickEnabled) {
+      event.target.closePopup()
+      onMapClick?.(point)
+    }
+  }, [mapClickEnabled, onMapClick, pickLocation, picking])
   const fit = fitBoundary ? leafletRings(fitBoundary)[0] : fitPoints ? [
     ...zones.flatMap(zone => leafletRings(zone.polygon)[0]),
     ...points.map(({ lat, lng }): Coordinates => [lat, lng]),
@@ -235,36 +278,56 @@ export function FarmZoneMap({
           {pickLocation && (
             <Button variant={picking && !drawing ? 'primary' : 'outline'} disabled={drawing}
               onClick={() => setPicking(!picking)}>
-              {picking && !drawing ? 'Cancel location selection' : editor ? 'Pick center on map' : 'Pick node location'}
+              {picking && !drawing ? 'Hủy chọn vị trí' : editor ? 'Chọn tâm trên bản đồ' : 'Chọn vị trí nút cảm biến'}
             </Button>
           )}
-          <span>{picking && !drawing ? 'Click a point on the map.' : editor ?
-            'Use the map toolbar to draw, edit or delete the boundary. Click the first vertex to finish drawing.' :
-            'Click the map to place the node marker, or drag the marker to adjust its position.'}</span>
+          <span>{picking && !drawing ? 'Nhấn vào một điểm trên bản đồ để chọn vị trí.' : editor ?
+            'Dùng thanh công cụ bản đồ để vẽ, chỉnh sửa hoặc xóa ranh giới. Nhấn vào đỉnh đầu tiên để hoàn tất.' :
+            'Nhấn vào bản đồ để đặt nút cảm biến, hoặc kéo điểm đánh dấu để điều chỉnh vị trí.'}</span>
         </div>
       )}
       <div className="relative isolate overflow-hidden rounded-2xl border border-line" style={{ height }}>
         <MapContainer center={center} zoom={center === defaultFarmMapCenter ? 12 : 16} maxZoom={22} zoomAnimation={false} zoomControl={false}>
           <ZoomControl zoomInTitle="Phóng to" zoomOutTitle="Thu nhỏ" />
           <BaseLayers onSatelliteError={setSatelliteError} />
+          <MapClickPicker enabled={mapClickEnabled} onPick={onMapClick} />
           <Viewport fit={fit?.length ? JSON.stringify(fit) : undefined} destination={destination} invalidate={!!(editor || pickLocation)} />
           <DrawingTools editor={editor} onDrawing={onDrawing} onPoint={picking ? point => {
             pickLocation?.(point)
             setPicking(false)
           } : undefined} />
-          {farm && <Polygon positions={leafletRings(farm.polygon)} pathOptions={farmStyle} interactive={!editor}>
-            {!editor && <Popup>{farm.name}</Popup>}
+          {farm && <Polygon positions={leafletRings(farm.polygon)} pathOptions={farmStyle} interactive={!editor}
+            eventHandlers={!editor && (picking || mapClickEnabled) ? { click: handleBoundaryClick } : undefined}>
+            {!editor && !picking && !mapClickEnabled && <Popup>{farm.name}</Popup>}
           </Polygon>}
           {zones.map(zone => (
-            <Polygon key={zone.id} positions={leafletRings(zone.polygon)} pathOptions={selectedZoneId === zone.id ? { ...zoneStyle, color: '#7c3aed', fillColor: '#8b5cf6', fillOpacity: 0.28, weight: 4 } : zoneStyle} interactive={!editor}>
-              {!editor && <Popup>{zone.name}</Popup>}
+            <Polygon key={zone.id} positions={leafletRings(zone.polygon)} pathOptions={selectedZoneId === zone.id ? { ...zoneStyle, color: '#7c3aed', fillColor: '#8b5cf6', fillOpacity: 0.28, weight: 4 } : zoneStyle} interactive={!editor}
+              eventHandlers={!editor && (picking || mapClickEnabled) ? { click: handleBoundaryClick } : undefined}>
+              {!editor && !picking && !mapClickEnabled && <Popup>{zone.name}</Popup>}
             </Polygon>
           ))}
-          {points.map(point => (
-            <Marker key={point.id} position={[point.lat, point.lng]} icon={pin} interactive={!editor}>
+          {points.map(point => {
+            const color = point.kind === 'home' ? '#7c3aed' : point.kind === 'return' ? '#dc2626' : point.kind === 'free' ? '#2563eb' : '#c45c26'
+            return <Marker key={point.id} position={[point.lat, point.lng]}
+              icon={waypointOrder[point.id] ? waypointPin(waypointOrder[point.id], color) : pin}
+              interactive={!editor} draggable={point.draggable}
+              eventHandlers={{
+                ...(onPointClick && !editor ? { click: () => onPointClick(point.id) } : {}),
+                ...(onPointDrag && point.draggable ? { dragend: event => {
+                  const marker = event.target as L.Marker
+                  const location = marker.getLatLng()
+                  onPointDrag(point.id, [location.lat, L.Util.wrapNum(location.lng, [-180, 180], true)])
+                } } : {}),
+              }}>
               {point.popup && !editor && <Popup>{point.popup}</Popup>}
             </Marker>
-          ))}
+          })}
+          {Object.keys(waypointOrder).filter(id => points.some(point => point.id === id)).length > 1 && (
+            <Polyline positions={points.filter(point => waypointOrder[point.id] != null)
+              .sort((a, b) => waypointOrder[a.id] - waypointOrder[b.id])
+              .map(point => [point.lat, point.lng] as Coordinates)}
+              pathOptions={{ color: '#c45c26', weight: 4, dashArray: '8 8' }} />
+          )}
           <NodeLocationMarker point={nodeLocation} onChange={onNodeLocationChange} />
         </MapContainer>
       </div>

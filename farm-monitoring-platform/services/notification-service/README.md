@@ -4,6 +4,42 @@ Service .NET 10 lưu thông báo web và gửi email cho admin từ sự kiện 
 Database riêng là `notification_db`. Migration chạy khi khởi động service.
 OpenAPI trong Development tại `/openapi/v1.json`.
 
+## Web push qua Firebase
+
+- Trong Firebase, đăng ký Web App, bật Cloud Messaging API và lấy khóa VAPID công khai
+  trong phần Web Push certificates. Điền các biến `VITE_FIREBASE_*` trong
+  [deploy/.env.example](../../deploy/.env.example). Khi chạy Vite trực tiếp, đặt
+  cùng các biến trong môi trường frontend.
+- Bật `NOTIFICATION_PUSH_ENABLED=true` khi dùng Docker Compose. Khi chạy backend
+  trực tiếp, đặt `Push__Enabled=true` và `Push__ProjectId` bằng ID dự án Firebase.
+  Backend dùng Application Default Credentials của Google. Với Compose cục bộ,
+  thêm override sau và đặt `FIREBASE_CREDENTIALS_FILE` thành đường dẫn tuyệt đối
+  tới tệp thông tin xác thực cục bộ. Tài khoản dịch vụ cần quyền gửi FCM.
+
+```yaml
+services:
+  notification-service:
+    environment:
+      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/firebase.json
+    volumes:
+      - type: bind
+        source: ${FIREBASE_CREDENTIALS_FILE:?Set FIREBASE_CREDENTIALS_FILE}
+        target: /run/secrets/firebase.json
+        read_only: true
+```
+
+- Thêm override vào lệnh Compose và build lại `frontend` cùng `notification-service`.
+  Mở giao diện qua HTTPS hoặc localhost, đăng nhập bằng tài khoản nhận sự kiện,
+  rồi chọn **Enable push** trên trang **Notifications** và cấp quyền trình duyệt.
+- Tạo cảnh báo vượt ngưỡng hoặc lỗi nhiệm vụ. Với tab đang mở, chuông và danh
+  sách tự cập nhật. Với tab chạy nền, trình duyệt hiện thông báo và mở hộp thư
+  khi bấm vào. Nội dung chi tiết nằm trong hộp thư đã xác thực. Thử thêm thao
+  tác **Disable push** và đăng xuất trên một trình duyệt.
+
+Push áp dụng cho thông báo tạo từ sự kiện RabbitMQ. API tạo thông báo thủ công
+tiếp tục tạo mục trong hộp thư web. Worker lưu kết quả gửi trong `PushDeliveries`,
+thử lại lỗi tạm thời và xóa đăng ký khi FCM trả về `Unregistered`.
+
 ## API web
 
 ### Demo cảnh báo vượt ngưỡng
@@ -169,6 +205,10 @@ dotnet run --project NotificationService.Api --no-launch-profile --urls http://l
 Các bí mật đặt qua biến môi trường hoặc secret store của môi trường triển khai.
 
 ## Kiểm thử tích hợp
+
+Từ thư mục frontend, chạy `node --test tests/firebase-messaging-sw.test.mjs`
+để kiểm tra service worker với payload mô phỏng. Các ca này chạy được khi chưa
+cấu hình Firebase.
 
 `tests/integration.mjs` dùng Node.js 22+, Docker CLI, SQL Server và RabbitMQ có
 management API. Test tự tạo database và virtual host tên ngẫu nhiên, xóa chúng

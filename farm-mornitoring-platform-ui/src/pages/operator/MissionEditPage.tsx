@@ -1,5 +1,6 @@
 
 import { useEffect, useState, type FormEvent } from 'react'
+import { isAxiosError } from 'axios'
 import { useNavigate, useParams } from 'react-router-dom'
 import { getErrorMessage, missionApi } from '../../api'
 import type { Mission } from '../../types'
@@ -40,31 +41,41 @@ export function MissionEditPage() {
 
   useEffect(() => {
     if (!id) return
+    let disposed = false
 
     const fetchMission = async () => {
       try {
         setError('')
 
         const data = await missionApi.get(id)
+        if (disposed) return
 
         setMission(data)
         setName(data.name)
         setNotes(data.notes || '')
         setPlannedAt(toLocalDateTime(data.scheduledAt))
       } catch (e) {
-        setError(getErrorMessage(e))
+        if (!disposed) setError(getErrorMessage(e))
       } finally {
-        setLoading(false)
+        if (!disposed) setLoading(false)
       }
     }
 
     fetchMission()
+    return () => { disposed = true }
   }, [id])
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
 
-    if (!id) return
+    if (!id || !mission || mission.id !== id || saving ||
+      (mission.status !== 'draft' && mission.status !== 'planned')) return
+
+    if (!name.trim()) return setError('Vui lòng nhập tên nhiệm vụ.')
+    if (!plannedAt || !Number.isFinite(new Date(plannedAt).getTime()) ||
+      new Date(plannedAt).getTime() <= Date.now()) {
+      return setError('Thời gian dự kiến phải ở tương lai.')
+    }
 
     try {
       setError('')
@@ -81,6 +92,18 @@ export function MissionEditPage() {
       navigate(`/missions/${id}`)
     } catch (e) {
       setError(getErrorMessage(e))
+      if (isAxiosError(e) && [400, 409, 422].includes(e.response?.status ?? 0)) {
+        // Recheck after rejection without discarding the user's form values.
+        try {
+          const latest = await missionApi.get(id)
+          setMission(latest)
+          if (latest.status !== 'draft' && latest.status !== 'planned') {
+            setError('Trạng thái nhiệm vụ đã thay đổi. Chỉ có thể chỉnh sửa nhiệm vụ ở trạng thái Bản nháp (DRAFT) hoặc Đã lên lịch (PLANNED).')
+          }
+        } catch {
+          // Keep the original update error when the refresh also fails.
+        }
+      }
     } finally {
       setSaving(false)
     }
@@ -99,11 +122,11 @@ export function MissionEditPage() {
     )
   }
 
-  if (mission.status !== 'planned') {
+  if (mission.status !== 'draft' && mission.status !== 'planned') {
     return (
       <div>
         <PageHeader title="Chỉnh sửa nhiệm vụ" />
-        <ErrorBox message="Chỉ có thể chỉnh sửa nhiệm vụ đã lên lịch." />
+        <ErrorBox message={error || 'Chỉ có thể chỉnh sửa nhiệm vụ ở trạng thái Bản nháp (DRAFT) hoặc Đã lên lịch (PLANNED).'} />
         <Button onClick={() => navigate(`/missions/${id}`)}>
           Quay lại trang theo dõi
         </Button>

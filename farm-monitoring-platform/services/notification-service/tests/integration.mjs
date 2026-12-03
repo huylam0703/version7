@@ -230,7 +230,7 @@ try {
   const fresh = await start({ ConnectionStrings__Default:
     `Server=${sqlAddress};Database=${freshDatabase};User Id=sa;Password=${sqlPassword};TrustServerCertificate=True`,
     RabbitMq__Enabled: 'false', Email__Enabled: 'false' });
-  assert.equal(Number(sql("SELECT COUNT(*) FROM sys.tables WHERE name IN ('Notifications','NotificationEmails','ProcessedNotificationEvents')", freshDatabase)), 3);
+  assert.equal(Number(sql("SELECT COUNT(*) FROM sys.tables WHERE name IN ('Notifications','NotificationEmails','ProcessedNotificationEvents','PushSubscriptions','PushDeliveries')", freshDatabase)), 5);
   await stop(fresh);
   console.log('PASS migrations apply to a fresh database');
 
@@ -427,6 +427,47 @@ try {
   assert.equal(sensorNotice?.title, 'Alert HIGH: OUT_OF_RANGE (AIR_TEMP)');
   assert.equal(sensorNotice?.message, sensorAlert.payload.message);
   console.log('PASS legacy sensor alert type delivers web and email');
+
+  const pushRoute = '/push-subscriptions';
+  const browser = { token: 'integration-browser-' + randomUUID() };
+  assert.equal((await api(app, pushRoute, 'PUT', jwt(), browser)).status, 503);
+  await stop(app);
+  app = await start({
+    Push__Enabled: 'true',
+    // Prevent external Firebase calls while testing the API and durable outbox.
+    GOOGLE_APPLICATION_CREDENTIALS: path.join(temporary, 'missing-firebase-credentials.json'),
+  });
+  await waitFor(async () => (await rabbit(`queues/${vhost}/${queue}`)).consumers === 1, 'push event consumer');
+  assert.equal((await api(app, pushRoute, 'PUT', '', browser)).status, 401);
+  assert.equal((await api(app, pushRoute, 'PUT', serviceToken, browser)).status, 403);
+  assert.equal((await api(app, pushRoute, 'PUT', jwt(), { token: ' ' })).status, 400);
+  const registered = await api(app, pushRoute, 'PUT', jwt(), browser);
+  assert.equal(registered.status, 200);
+  const { id: subscriptionId } = await registered.json();
+  assert.equal((await (await api(app, pushRoute, 'PUT', jwt(), browser)).json()).id, subscriptionId);
+  assert.equal((await api(app, `${pushRoute}/${subscriptionId}`, 'DELETE', otherToken)).status, 204);
+
+  const pushAlert = event();
+  await publish(pushAlert);
+  await publish(pushAlert);
+  await waitFor(() => emailSent(pushAlert.eventId), 'email delivery while Firebase is unavailable');
+  const queuedForEvent = id => sql(`SELECT d.SubscriptionId FROM PushDeliveries d
+    JOIN Notifications n ON d.NotificationId=n.Id WHERE n.SourceEventId='${id}'`).toLowerCase();
+  assert.equal(queuedForEvent(pushAlert.eventId), subscriptionId);
+  console.log('PASS authenticated browser registration and one push job per event while Firebase is unavailable');
+
+  const rebound = await api(app, pushRoute, 'PUT', otherToken, browser);
+  assert.equal(rebound.status, 200);
+  const { id: replacementId } = await rebound.json();
+  assert.notEqual(replacementId, subscriptionId);
+  assert.equal(Number(sql(`SELECT COUNT(*) FROM PushSubscriptions WHERE Id='${subscriptionId}'`)), 0);
+  const afterRebind = event();
+  await publish(afterRebind);
+  await waitFor(() => emailSent(afterRebind.eventId), 'new event after browser changes account');
+  assert.equal(queuedForEvent(afterRebind.eventId), '');
+  assert.equal((await api(app, `${pushRoute}/${replacementId}`, 'DELETE', otherToken)).status, 204);
+  assert.equal(Number(sql(`SELECT COUNT(*) FROM PushSubscriptions WHERE Id='${replacementId}'`)), 0);
+  console.log('PASS changing accounts detaches the old browser subscription and the owner can revoke it');
   console.log('All notification integration scenarios passed. SMTP messages remained in the local test sink.');
 } finally {
   for (const app of applications) await stop(app);

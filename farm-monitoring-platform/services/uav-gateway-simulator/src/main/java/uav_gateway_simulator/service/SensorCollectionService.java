@@ -115,6 +115,10 @@ public class SensorCollectionService {
             }
             log.warn("Sensor batch still pending: file={}, error={}", entry.getFileName(), e.getMessage());
             return false;
+        } catch (IllegalStateException e) {
+            // Token acquisition can fail before an HTTP request is sent. Keep the durable batch.
+            log.warn("Sensor batch still pending: file={}, error={}", entry.getFileName(), e.getMessage());
+            return false;
         }
     }
 

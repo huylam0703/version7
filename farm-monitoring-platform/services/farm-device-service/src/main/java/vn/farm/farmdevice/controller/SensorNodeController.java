@@ -60,7 +60,7 @@ public class SensorNodeController {
 
     /** Nội bộ cho Simulator: chỉ role SERVICE/ADMIN. 404 NODE_NOT_FOUND | 409 NODE_NOT_ACTIVE | 404 NODE_ENDPOINT_NOT_SET. */
     @GetMapping("/{nodeId}/connection")
-    @PreAuthorize("@access.internal()")
+    @PreAuthorize("@access.internal() or hasAuthority('SCOPE_mission:read')")
     public NodeConnectionResponse connection(@PathVariable UUID nodeId) {
         return service.connection(nodeId);
     }

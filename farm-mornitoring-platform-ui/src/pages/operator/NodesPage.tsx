@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { farmApi } from '../../api/farm-device/farmApi'
 import { zoneApi } from '../../api/farm-device/zoneApi'
 import { sensorNodeApi } from '../../api/farm-device/sensorNodeApi'
@@ -91,9 +92,9 @@ export function NodesPage() {
     return boundary ? [boundary] : []
   })
   const locationBoundaryNotice = formZone && !zoneBoundary
-    ? 'This zone has no valid boundary, so its location cannot be checked against the zone.'
+    ? 'Phân khu này chưa có ranh giới hợp lệ nên không thể kiểm tra vị trí nút cảm biến trong phân khu.'
     : formFarm && !farmBoundary
-      ? 'This farm has no valid boundary, so its location cannot be checked against the farm.'
+      ? 'Trang trại này chưa có ranh giới hợp lệ nên không thể kiểm tra vị trí nút cảm biến trong trang trại.'
       : ''
 
   async function loadMasterData() {
@@ -301,27 +302,32 @@ export function NodesPage() {
 
     const hasLocation = form.lat !== undefined || form.lng !== undefined
     if ((!editingId || hasLocation) && !isCoordinate(form.lat, form.lng)) {
-      setFormError('Choose a map location or enter valid latitude and longitude before saving.')
+      setFormError('Vui lòng chọn vị trí trên bản đồ hoặc nhập vĩ độ và kinh độ hợp lệ trước khi lưu.')
       return
     }
 
     if (!formFarm || !formZone || formZone.farmId !== formFarm.id) {
-      setFormError('The selected zone does not belong to the selected farm.')
+      setFormError('Phân khu đã chọn không thuộc trang trại đã chọn.')
       return
     }
 
     if (hasLocation && zoneBoundary && !containsCenter(zoneBoundary.polygon, [form.lat!, form.lng!])) {
-      setFormError('Sensor Node must be located within the selected zone.')
+      setFormError('Vị trí nút cảm biến phải nằm trong phân khu đã chọn.')
       return
     }
 
     if (hasLocation && farmBoundary && !containsCenter(farmBoundary.polygon, [form.lat!, form.lng!])) {
-      setFormError('Sensor Node must be located within the selected farm.')
+      setFormError('Vị trí nút cảm biến phải nằm trong trang trại đã chọn.')
       return
     }
 
-    if (!!form.connectionType !== !!form.endpointUrl?.trim()) {
-      setFormError('Connection type and endpoint URL must be provided together.')
+    const endpointUrl = form.endpointUrl?.trim()
+    if (endpointUrl && !form.connectionType) {
+      setFormError('Vui lòng chọn loại kết nối tương ứng với URL thiết bị.')
+      return
+    }
+    if (form.connectionType && !endpointUrl) {
+      setFormError('Backend chỉ lưu loại kết nối cùng địa chỉ URL. Vui lòng nhập URL thiết bị hoặc xóa lựa chọn loại kết nối.')
       return
     }
 
@@ -336,8 +342,10 @@ export function NodesPage() {
           lng: form.lng,
           firmwareVer: form.firmwareVer,
           status: form.status,
-          endpointUrl: form.endpointUrl,
-          connectionType: form.connectionType,
+          // An empty string explicitly clears an existing endpoint. Undefined
+          // leaves the current connection settings unchanged.
+          endpointUrl: form.endpointUrl === undefined ? undefined : endpointUrl || '',
+          connectionType: endpointUrl ? form.connectionType : undefined,
         }
 
         await sensorNodeApi.update(editingId, body)
@@ -355,7 +363,7 @@ export function NodesPage() {
           form.authKey.length > 72
         ) {
           setFormError(
-            'Authentication key must contain 16–72 characters.'
+            'Khóa xác thực phải có từ 16 đến 72 ký tự.'
           )
           return
         }
@@ -388,7 +396,7 @@ export function NodesPage() {
           firmwareVer: form.firmwareVer,
           installedAt: form.installedAt,
           connectionType: form.connectionType,
-          endpointUrl: form.endpointUrl,
+          endpointUrl: endpointUrl || undefined,
           channels,
         }
 
@@ -551,6 +559,7 @@ export function NodesPage() {
                   >
                     Chỉnh sửa
                   </button>
+                  <Link className="ml-3 text-brand" to={`/alerts?nodeId=${encodeURIComponent(n.nodeId)}`}>Cảnh báo</Link>
                 </td>
               </tr>
             ))}
@@ -582,9 +591,9 @@ export function NodesPage() {
               height={420}
             />
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-              <Badge color="orange">Farm</Badge><Badge color="blue">Selected zone</Badge><Badge color="gray">Registered nodes</Badge><Badge color="green">New node</Badge>
+              <Badge color="orange">Trang trại</Badge><Badge color="blue">Phân khu đã chọn</Badge><Badge color="gray">Nút đã đăng ký</Badge><Badge color="green">Nút mới</Badge>
             </div>
-            {locationBoundaryNotice && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{locationBoundaryNotice} Enter or select a valid coordinate; registration remains available with this limitation.</p>}
+            {locationBoundaryNotice && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{locationBoundaryNotice} Bạn vẫn có thể nhập hoặc chọn tọa độ hợp lệ để tiếp tục đăng ký.</p>}
           </div>
 
           <div className="space-y-3 lg:order-1">
@@ -713,18 +722,21 @@ export function NodesPage() {
           />
 
           <Input
-            label="Endpoint URL (optional)"
+            label="Địa chỉ URL thiết bị (không bắt buộc)"
             value={form.endpointUrl || ''}
             maxLength={255}
             onChange={e => setForm({ ...form, endpointUrl: e.target.value })}
           />
+          <p className="-mt-2 text-xs text-muted-foreground">
+            Để trống nếu chưa cấu hình địa chỉ kết nối cho thiết bị. Nếu nhập URL, hãy chọn loại kết nối tương ứng.
+          </p>
 
           <Select
-            label="Connection type (optional)"
+            label="Loại kết nối (không bắt buộc)"
             value={form.connectionType || ''}
             onChange={e => setForm({ ...form, connectionType: (e.target.value || undefined) as CreateNodeRequest['connectionType'] })}
           >
-            <option value="">Not configured</option>
+            <option value="">Chưa cấu hình</option>
             <option value="HTTP">HTTP</option>
             <option value="HTTPS">HTTPS</option>
             <option value="MQTT">MQTT</option>
@@ -803,7 +815,7 @@ export function NodesPage() {
               >
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-medium">
-                    Channel {channel.channelNo}
+                    Kênh {channel.channelNo}
                   </span>
 
                   {!editingId && (

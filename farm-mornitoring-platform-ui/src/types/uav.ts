@@ -11,6 +11,8 @@ export interface Uav {
   name: string
   model?: string
   maxFlightMin?: number
+  homeLat?: number
+  homeLng?: number
   status?: UavStatus
 }
 
@@ -21,6 +23,8 @@ export interface UavDto {
   name: string
   model?: string
   maxFlightMin?: number
+  homeLat?: number
+  homeLng?: number
   status: Uppercase<UavStatus>
   createdAt: string
   updatedAt: string

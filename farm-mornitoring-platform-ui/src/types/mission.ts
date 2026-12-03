@@ -17,8 +17,9 @@ export type MissionDto = {
   uavId: string
   gatewayId: string
   name: string
+  executionId?: string
   status: string
-  plannedAt?: string
+  plannedAt?: string | null
   totalNodes: number
   successNodes: number
   failedNodes: number
@@ -28,6 +29,7 @@ export type MissionDto = {
 
 export type MissionDetailDto = {
   missionId: string
+  executionId?: string
   farmId: string
   uavId: string
   gatewayId: string
@@ -35,7 +37,7 @@ export type MissionDetailDto = {
   createdBy: string
   notes?: string
   status: string
-  plannedAt?: string
+  plannedAt?: string | null
   startedAt?: string
   endedAt?: string
   totalNodes: number

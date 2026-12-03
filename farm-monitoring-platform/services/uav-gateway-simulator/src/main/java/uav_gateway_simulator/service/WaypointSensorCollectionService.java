@@ -62,7 +62,7 @@ public class WaypointSensorCollectionService {
 
                 // 2. Map JSON into Sensor Reading DTOs
                 List<SensorReadingRequest> readings =
-                        readingMapper.map(nodeId, data, waypoint);
+                        readingMapper.map(missionId, executionId, nodeId, data, waypoint);
 
                 if (readings.isEmpty()) {
                     throw new IllegalStateException(
@@ -72,6 +72,9 @@ public class WaypointSensorCollectionService {
 
                 leaseRegistry.getForWrite(executionId);
                 var delivery = sensorCollectionService.collectAndSend(readings);
+                if (delivery != SensorCollectionService.Delivery.SYNCHRONIZED) {
+                    throw new IllegalStateException("Sensor readings queued; synchronization not confirmed");
+                }
 
                 results.add(new MissionNodeProgressRequest(
                         nodeId,

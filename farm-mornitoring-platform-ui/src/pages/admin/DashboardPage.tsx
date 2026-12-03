@@ -1,171 +1,137 @@
 import { useEffect, useState } from 'react'
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts'
 import { farmApi } from '../../api/farm-device/farmApi'
-import { alertApi, dashboardApi, getErrorMessage, missionApi } from '../../api'
+import { dashboardApi, type ChartSeries } from '../../api/dashboardApi'
+import { alertApi } from '../../api/alert/alertApi'
+import { missionApi } from '../../api/operator/missionApi'
+import { getErrorMessage } from '../../api/errorHandler'
 import type { AlertItem, Farm, Mission } from '../../types'
-import { Card, ErrorBox, PageHeader, Select, StatCard, Table, alertBadge, missionBadge } from '../../components/Ui'
+import type { FarmSummary, MissionSummary } from '../../types/dashboard'
+import type { AlertSummary } from '../../types/alert'
+import { Card, Empty, ErrorBox, PageHeader, Select, StatCard, Table, alertBadge, missionBadge } from '../../components/Ui'
 import { formatDate } from '../../helpers'
 
+type Load<T> = { data: T | null; loading: boolean; error: string }
+const initial = <T,>(): Load<T> => ({ data: null, loading: true, error: '' })
+const failed = <T,>(reason: unknown): Load<T> => ({ data: null, loading: false, error: getErrorMessage(reason) })
+const succeeded = <T,>(data: T): Load<T> => ({ data, loading: false, error: '' })
+const display = (value: number | undefined, loading: boolean) => loading ? 'Đang tải…' : value ?? '—'
 const PIE_COLORS = ['#0f766e', '#a8a29e', '#d97706', '#dc2626']
+const statuses = ['ACTIVE', 'INACTIVE', 'MAINTENANCE', 'LOST'] as const
+const labels = ['Hoạt động', 'Không hoạt động', 'Bảo trì', 'Mất tín hiệu']
+type Range = '24h' | '7d' | '30d'
+
+function SensorChart({ title, state, color }: { title: string; state: Load<ChartSeries>; color: string }) {
+  return <>
+    <h3 className="mb-3 font-medium">{title}{state.data?.unit ? ` (${state.data.unit})` : ''}</h3>
+    <ErrorBox message={state.error} />
+    {state.loading ? <p className="text-sm text-muted">Đang tải biểu đồ…</p> : null}
+    {!state.loading && !state.error && !state.data?.points.length ? <Empty text="Chưa có dữ liệu cảm biến." /> : null}
+    {!state.loading && !state.error && state.data?.points.length ? <div className="h-48"><ResponsiveContainer>
+      <LineChart data={state.data.points}><XAxis dataKey="time" hide /><YAxis /><Tooltip labelFormatter={(value) => formatDate(String(value))} />
+        <Line type="monotone" dataKey="value" name={title} stroke={color} strokeWidth={2} dot={false} connectNulls={false} />
+      </LineChart>
+    </ResponsiveContainer></div> : null}
+  </>
+}
 
 export function DashboardPage() {
-  const [farms, setFarms] = useState<Farm[]>([])
+  const [farms, setFarms] = useState<Load<Farm[]>>(initial)
   const [farmId, setFarmId] = useState('')
-  const [range, setRange] = useState('7d')
-  const [data, setData] = useState<Record<string, unknown>>({})
-  const [alerts, setAlerts] = useState<AlertItem[]>([])
-  const [missions, setMissions] = useState<Mission[]>([])
-  const [error, setError] = useState('')
+  const [range, setRange] = useState<Range>('7d')
+  const [farm, setFarm] = useState<Load<FarmSummary>>(initial)
+  const [missionSummary, setMissionSummary] = useState<Load<MissionSummary>>(initial)
+  const [alertSummary, setAlertSummary] = useState<Load<AlertSummary>>(initial)
+  const [lastCollection, setLastCollection] = useState<Load<string | null>>(initial)
+  const [alerts, setAlerts] = useState<Load<AlertItem[]>>(initial)
+  const [missions, setMissions] = useState<Load<Mission[]>>(initial)
+  const [charts, setCharts] = useState<Load<ChartSeries>[]>([initial(), initial(), initial()])
 
   useEffect(() => {
-    farmApi.list().then(setFarms).catch(() => setFarms([]))
+    let live = true
+    farmApi.list().then((data) => { if (live) setFarms(succeeded(data)) })
+      .catch((error: unknown) => { if (live) setFarms(failed(error)) })
+    return () => { live = false }
   }, [])
 
   useEffect(() => {
-    setError('')
-    Promise.all([
-      dashboardApi.admin({ farmId: farmId || undefined, range }).catch(() => ({})),
-      alertApi.list().catch(() => []),
-      missionApi.list().catch(() => []),
-    ])
-      .then(([dash, a, m]) => {
-        setData(dash as Record<string, unknown>)
-        setAlerts(a.slice(0, 5))
-        setMissions(m.slice(0, 5))
-      })
-      .catch((e) => setError(getErrorMessage(e)))
+    const controller = new AbortController()
+    let live = true
+    const selected = farmId || undefined
+    setFarm(initial()); setMissionSummary(initial()); setAlertSummary(initial())
+    setLastCollection(initial()); setAlerts(initial()); setMissions(initial())
+    const run = <T,>(promise: Promise<T>, setter: (value: Load<T>) => void) =>
+      promise.then((data) => { if (live) setter(succeeded(data)) })
+        .catch((error: unknown) => { if (live) setter(failed(error)) })
+    run(dashboardApi.farmSummary(selected, controller.signal), setFarm)
+    run(dashboardApi.missionSummary(selected, controller.signal), setMissionSummary)
+    run(dashboardApi.alertSummary(selected, controller.signal), setAlertSummary)
+    run(dashboardApi.lastCollection(selected, controller.signal), setLastCollection)
+    run(alertApi.recent(selected, controller.signal), setAlerts)
+    run(missionApi.recent({ farmId: selected, size: 5 }, controller.signal), setMissions)
+    return () => { live = false; controller.abort() }
+  }, [farmId])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    let live = true
+    setCharts([initial(), initial(), initial()])
+    dashboardApi.charts(farmId || undefined, range, controller.signal).then((results) => {
+      if (live) setCharts(results.map((result) => result.error ? failed(result.error) : result.data ? succeeded(result.data) : failed(new Error('Biểu đồ không có dữ liệu'))))
+    }).catch((error: unknown) => { if (live) setCharts([failed(error), failed(error), failed(error)]) })
+    return () => { live = false; controller.abort() }
   }, [farmId, range])
 
-  const readings = (data.temperatureSeries || data.readings || []) as { time?: string; recordedAt?: string; value?: number; temperature?: number; moisture?: number; humidity?: number }[]
-  const chartData = readings.map((r) => ({
-    time: r.time || r.recordedAt || '',
-    temperature: r.temperature ?? r.value,
-    moisture: r.moisture,
-    humidity: r.humidity,
-  }))
-  const statusDist = (data.statusDistribution || [
-    { name: 'Đang kết nối', value: Number(data.onlineSensors || 0) },
-    { name: 'Mất kết nối', value: Number(data.offlineSensors || 0) },
-  ]) as { name: string; value: number }[]
-
-  return (
-    <div>
-      <PageHeader
-        title="Tổng quan trang trại"
-        description="Tổng quan về trang trại, cảm biến, cảnh báo và nhiệm vụ thu thập dữ liệu bằng UAV."
-        actions={
-          <div className="flex gap-2">
-            <Select value={farmId} onChange={(e) => setFarmId(e.target.value)}>
-              <option value="">Tất cả trang trại</option>
-              {farms.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.name}
-                </option>
-              ))}
-            </Select>
-            <Select value={range} onChange={(e) => setRange(e.target.value)}>
-              <option value="24h">24 giờ qua</option>
-              <option value="7d">7 ngày qua</option>
-              <option value="30d">30 ngày qua</option>
-            </Select>
-          </div>
-        }
-      />
-      <ErrorBox message={error} />
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Trang trại" value={Number(data.totalFarms ?? farms.length)} />
-        <StatCard label="Phân khu" value={Number(data.totalZones ?? 0)} />
-        <StatCard label="Nút cảm biến" value={Number(data.totalSensors ?? 0)} />
-        <StatCard label="Cảm biến đang kết nối" value={Number(data.onlineSensors ?? 0)} />
-        <StatCard label="Cảm biến mất kết nối" value={Number(data.offlineSensors ?? 0)} />
-        <StatCard label="Cảnh báo đang mở" value={Number(data.activeAlerts ?? alerts.filter((a) => a.status !== 'closed').length)} />
-        <StatCard label="Nhiệm vụ UAV đang thực hiện" value={Number(data.activeMissions ?? missions.filter((m) => m.status === 'inProgress').length)} />
-        <StatCard label="Trạng thái đồng bộ" value="Đã đồng bộ" hint="2 phút trước" />
-      </div>
-
-      <div className="mt-6 grid gap-4 xl:grid-cols-3">
-        <Card className="xl:col-span-2">
-          <h3 className="mb-3 font-medium">Nhiệt độ</h3>
-          <div className="h-56">
-            <ResponsiveContainer>
-              <LineChart data={chartData}>
-                <XAxis dataKey="time" hide />
-                <YAxis />
-                <Tooltip />
-                <Line type="monotone" dataKey="temperature" name="Nhiệt độ" stroke="#c45c26" strokeWidth={2} dot={false} />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-        </Card>
-        <Card>
-          <h3 className="mb-3 font-medium">Trạng thái cảm biến</h3>
-          <div className="h-56">
-            <ResponsiveContainer>
-              <PieChart>
-                <Pie data={statusDist} dataKey="value" nameKey="name" innerRadius={40} outerRadius={70}>
-                  {statusDist.map((_, i) => (
-                    <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-        </Card>
-        <Card>
-          <h3 className="mb-3 font-medium">Độ ẩm đất</h3>
-          <div className="h-48">
-            <ResponsiveContainer>
-              <LineChart data={chartData}>
-                <XAxis dataKey="time" hide />
-                <YAxis />
-                <Tooltip />
-                <Line type="monotone" dataKey="moisture" name="Độ ẩm đất" stroke="#1d4ed8" strokeWidth={2} dot={false} />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-        </Card>
-        <Card>
-          <h3 className="mb-3 font-medium">Độ ẩm không khí</h3>
-          <div className="h-48">
-            <ResponsiveContainer>
-              <LineChart data={chartData}>
-                <XAxis dataKey="time" hide />
-                <YAxis />
-                <Tooltip />
-                <Line type="monotone" dataKey="humidity" name="Độ ẩm không khí" stroke="#b45309" strokeWidth={2} dot={false} />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-        </Card>
-      </div>
-
-      <div className="mt-6 grid gap-4 lg:grid-cols-2">
-        <Card>
-          <h3 className="mb-3 font-medium">Cảnh báo gần đây</h3>
-          <Table headers={['Cảnh báo', 'Mức độ', 'Thời gian']}>
-            {alerts.map((a) => (
-              <tr key={a.id}>
-                <td className="px-3 py-2">{a.title}</td>
-                <td className="px-3 py-2">{alertBadge(a.severity)}</td>
-                <td className="px-3 py-2">{formatDate(a.createdAt)}</td>
-              </tr>
-            ))}
-          </Table>
-        </Card>
-        <Card>
-          <h3 className="mb-3 font-medium">Nhiệm vụ gần đây</h3>
-          <Table headers={['Nhiệm vụ', 'Trạng thái', 'Trang trại']}>
-            {missions.map((m) => (
-              <tr key={m.id}>
-                <td className="px-3 py-2">{m.name}</td>
-                <td className="px-3 py-2">{missionBadge(m.status)}</td>
-                <td className="px-3 py-2">{m.farmName || '—'}</td>
-              </tr>
-            ))}
-          </Table>
-        </Card>
-      </div>
+  const nodes = farm.data?.sensorNodes
+  const distribution = statuses.map((status, index) => ({ name: labels[index], value: nodes?.byStatus[status] ?? 0 }))
+  const names = new Map((farms.data ?? []).map((item) => [item.id, item.name]))
+  return <div>
+    <PageHeader title="Tổng quan trang trại" description="Tổng quan về trang trại, cảm biến, cảnh báo và nhiệm vụ thu thập dữ liệu bằng UAV." actions={<div className="flex gap-2">
+      <Select value={farmId} onChange={(event) => setFarmId(event.target.value)}><option value="">Tất cả trang trại</option>
+        {(farms.data ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</Select>
+      <Select value={range} onChange={(event) => setRange(event.target.value as Range)}>
+        <option value="24h">24 giờ qua (biểu đồ)</option><option value="7d">7 ngày qua (biểu đồ)</option><option value="30d">30 ngày qua (biểu đồ)</option>
+      </Select>
+    </div>} />
+    <ErrorBox message={farms.error && `Danh sách trang trại: ${farms.error}`} />
+    <ErrorBox message={farm.error && `Thống kê trang trại: ${farm.error}`} />
+    <ErrorBox message={missionSummary.error && `Thống kê nhiệm vụ: ${missionSummary.error}`} />
+    <ErrorBox message={alertSummary.error && `Thống kê cảnh báo: ${alertSummary.error}`} />
+    <ErrorBox message={lastCollection.error && `Lần thu thập gần nhất: ${lastCollection.error}`} />
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <StatCard label="Trang trại" value={display(farm.data?.farms.total, farm.loading)} />
+      <StatCard label="Phân khu" value={display(farm.data?.zones.total, farm.loading)} />
+      <StatCard label="Nút cảm biến" value={display(nodes?.total, farm.loading)} />
+      <StatCard label="Cảm biến hoạt động" value={display(nodes?.byStatus.ACTIVE, farm.loading)} />
+      <StatCard label="Cảm biến không hoạt động" value={display(nodes?.byStatus.INACTIVE, farm.loading)} />
+      <StatCard label="Cảnh báo đang mở" value={display(alertSummary.data ? (alertSummary.data.byStatus.NEW ?? 0) + (alertSummary.data.byStatus.ACKNOWLEDGED ?? 0) : undefined, alertSummary.loading)} />
+      <StatCard label="Nhiệm vụ UAV đang thực hiện" value={display(missionSummary.data?.running, missionSummary.loading)} />
+      <StatCard label="Thu thập dữ liệu gần nhất" value={lastCollection.loading ? 'Đang tải…' : lastCollection.error ? '—' : lastCollection.data ? formatDate(lastCollection.data) : 'Chưa có dữ liệu thu thập'} />
     </div>
-  )
+    <div className="mt-6 grid gap-4 xl:grid-cols-3">
+      <Card className="xl:col-span-2"><SensorChart title="Nhiệt độ không khí" state={charts[0]} color="#c45c26" /></Card>
+      <Card><h3 className="mb-3 font-medium">Trạng thái nút cảm biến</h3>
+        {farm.loading ? <p className="text-sm text-muted">Đang tải…</p> : null}
+        {!farm.loading && !farm.error && !nodes?.total ? <Empty text="Chưa có nút cảm biến." /> : null}
+        {!farm.loading && !farm.error && nodes?.total ? <><div className="h-56"><ResponsiveContainer><PieChart>
+          <Pie data={distribution} dataKey="value" nameKey="name" innerRadius={40} outerRadius={70}>{distribution.map((item, index) => <Cell key={item.name} fill={PIE_COLORS[index]} />)}</Pie><Tooltip />
+        </PieChart></ResponsiveContainer></div><div className="flex flex-wrap gap-2 text-xs text-muted">{distribution.map((item, index) => <span key={item.name} style={{ color: PIE_COLORS[index] }}>{item.name}: {item.value}</span>)}</div></> : null}
+      </Card>
+      <Card><SensorChart title="Độ ẩm đất" state={charts[1]} color="#1d4ed8" /></Card>
+      <Card><SensorChart title="Độ ẩm không khí" state={charts[2]} color="#b45309" /></Card>
+    </div>
+    <div className="mt-6 grid gap-4 lg:grid-cols-2">
+      <Card><h3 className="mb-3 font-medium">Cảnh báo gần đây</h3><ErrorBox message={alerts.error} />
+        {alerts.loading ? <p className="text-sm text-muted">Đang tải…</p> : !alerts.error && !alerts.data?.length ? <Empty text="Chưa có cảnh báo." /> : null}
+        {alerts.data?.length ? <Table headers={['Cảnh báo', 'Mức độ', 'Thời gian']}>{alerts.data.map((item) => <tr key={item.id}>
+          <td className="px-3 py-2">{item.message}</td><td className="px-3 py-2">{alertBadge(item.severity)}</td><td className="px-3 py-2">{formatDate(item.createdAt)}</td>
+        </tr>)}</Table> : null}</Card>
+      <Card><h3 className="mb-3 font-medium">Nhiệm vụ gần đây</h3><ErrorBox message={missions.error} />
+        {missions.loading ? <p className="text-sm text-muted">Đang tải…</p> : !missions.error && !missions.data?.length ? <Empty text="Chưa có nhiệm vụ." /> : null}
+        {missions.data?.length ? <Table headers={['Nhiệm vụ', 'Trạng thái', 'Trang trại']}>{missions.data.map((item) => <tr key={item.id}>
+          <td className="px-3 py-2">{item.name}</td><td className="px-3 py-2">{missionBadge(item.status)}</td>
+          <td className="px-3 py-2">{names.get(item.farmId ?? '') ?? (farms.error ? 'Không tải được tên' : farms.loading ? 'Đang tải…' : item.farmId ?? '—')}</td>
+        </tr>)}</Table> : null}</Card>
+    </div>
+  </div>
 }

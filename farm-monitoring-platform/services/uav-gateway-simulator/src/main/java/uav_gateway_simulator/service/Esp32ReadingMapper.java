@@ -23,11 +23,13 @@ public class Esp32ReadingMapper {
     private static final String ADC_COUNT = "ADC_COUNT";
 
     public List<SensorReadingRequest> map(
+            UUID missionId,
+            UUID executionId,
             UUID nodeId,
             JsonNode data,
             WaypointResponse waypoint
     ) {
-        if (nodeId == null || data == null || !data.isObject()) {
+        if (missionId == null || executionId == null || nodeId == null || data == null || !data.isObject()) {
             throw new IllegalArgumentException(
                     "Invalid ESP32 data"
             );
@@ -51,7 +53,7 @@ public class Esp32ReadingMapper {
 
         // NODE_1 - Air temperature
         addReading(
-                readings, nodeId, data,
+                readings, missionId, executionId, nodeId, data,
                 "temperature", "AIR_TEMP",
                 "°C", PHYSICAL, null,
                 measuredAt, collectedAt, waypoint
@@ -59,7 +61,7 @@ public class Esp32ReadingMapper {
 
         // NODE_1 - Air humidity
         addReading(
-                readings, nodeId, data,
+                readings, missionId, executionId, nodeId, data,
                 "humidity", "AIR_HUMIDITY",
                 "%", PHYSICAL, null,
                 measuredAt, collectedAt, waypoint
@@ -67,7 +69,7 @@ public class Esp32ReadingMapper {
 
         // NODE_1 - Light intensity
         addReading(
-                readings, nodeId, data,
+                readings, missionId, executionId, nodeId, data,
                 "light", "LIGHT",
                 "lux", PHYSICAL, null,
                 measuredAt, collectedAt, waypoint
@@ -75,7 +77,7 @@ public class Esp32ReadingMapper {
 
         // NODE_2 - Raw water level
         addReading(
-                readings, nodeId, data,
+                readings, missionId, executionId, nodeId, data,
                 "waterLevelRaw", "WATER_LEVEL",
                 ADC_COUNT, ADC_RAW, ADC_RESOLUTION_BITS,
                 measuredAt, collectedAt, waypoint
@@ -83,7 +85,7 @@ public class Esp32ReadingMapper {
 
         // NODE_2 - Raw soil moisture
         addReading(
-                readings, nodeId, data,
+                readings, missionId, executionId, nodeId, data,
                 "soilMoistureRaw", "SOIL_MOISTURE",
                 ADC_COUNT, ADC_RAW, ADC_RESOLUTION_BITS,
                 measuredAt, collectedAt, waypoint
@@ -100,6 +102,8 @@ public class Esp32ReadingMapper {
 
     private void addReading(
             List<SensorReadingRequest> readings,
+            UUID missionId,
+            UUID executionId,
             UUID nodeId,
             JsonNode data,
             String jsonField,
@@ -154,7 +158,9 @@ public class Esp32ReadingMapper {
                 waypoint.lng().doubleValue(),
                 unit,
                 valueKind,
-                adcResolutionBits
+                adcResolutionBits,
+                missionId,
+                executionId
         ));
     }
 }

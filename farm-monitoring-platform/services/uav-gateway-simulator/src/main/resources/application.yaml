@@ -36,7 +36,7 @@ integration:
     scope: "mission:read mission:ack mission:progress mission:heartbeat mission:results"
 
 simulator:
-  id: uav-simulator-01
+  id: ${UAV_CLIENT_ID:uav-simulator-01}
   sensor-sync:
     # Use a persistent directory unique to each running Gateway instance.
     directory: ${SENSOR_OUTBOX_DIRECTORY:${user.home}/.farm-monitoring/uav-gateway-simulator/${simulator.id}/sensor-outbox}

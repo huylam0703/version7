@@ -6,6 +6,7 @@ import { listAll } from '../pagination'
 import type {
   FarmDto
 } from '../../types/farm'
+import type { FarmSummary } from '../../types/dashboard'
 
 type Page<T> = { items: T[]; page: number; pageSize: number; total: number }
 
@@ -37,8 +38,10 @@ const upper = (s?: string) => s?.toUpperCase().replace(/-/g, '_')
 
 
 export const farmApi = {
-  list: async () => (await listAll<FarmDto>('/v1/farms')).map(toFarm),
-  get: async (id: string) => toFarm((await axiosClient.get<FarmDto>(`/v1/farms/${id}`)).data),
+  summary: async (farmId?: string, signal?: AbortSignal) =>
+    (await axiosClient.get<FarmSummary>('/v1/farms/summary', { params: { farmId }, signal })).data,
+  list: async (signal?: AbortSignal) => (await listAll<FarmDto>('/v1/farms', undefined, signal)).map(toFarm),
+  get: async (id: string, signal?: AbortSignal) => toFarm((await axiosClient.get<FarmDto>(`/v1/farms/${id}`, { signal })).data),
   create: async (body: Partial<Farm>) =>
     toFarm((await axiosClient.post<FarmDto>('/v1/farms', farmBody(body))).data),
   update: async (id: string, body: Partial<Farm>) =>

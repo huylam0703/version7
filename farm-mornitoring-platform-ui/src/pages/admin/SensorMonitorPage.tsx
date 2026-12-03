@@ -1,23 +1,22 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { farmApi } from '../../api/farm-device/farmApi'
 import { zoneApi } from '../../api/farm-device/zoneApi'
-import { getErrorMessage, sensorApi } from '../../api'
-import type { Farm, SensorNode, SensorReading, SensorType, Zone } from '../../types'
+import { sensorApi } from '../../api'
+import type { Farm, SensorType, Zone } from '../../types'
+import { usePollingResource } from '../../hooks/usePollingResource'
 import { SENSOR_TYPE_LABEL } from '../../types'
 import { Card, Empty, ErrorBox, PageHeader, Select, sensorStatusBadge } from '../../components/Ui'
 import { MapView } from '../../components/MapView'
-import { formatDate, formatNumber, readingScaleLabel } from '../../helpers'
+import { SensorNodeReadings } from '../../components/SensorNodeReadings'
+import { groupLatestSensorReadings } from '../../utils/latestSensorReadings'
+import { formatDate } from '../../helpers'
 
 export function SensorMonitorPage() {
-  const [nodes, setNodes] = useState<SensorNode[]>([])
-  const [latest, setLatest] = useState<SensorReading[]>([])
-  const [loading, setLoading] = useState(true)
   const [farms, setFarms] = useState<Farm[]>([])
   const [zones, setZones] = useState<Zone[]>([])
   const [farmId, setFarmId] = useState('')
   const [zoneId, setZoneId] = useState('')
   const [type, setType] = useState<'' | SensorType>('')
-  const [error, setError] = useState('')
 
   useEffect(() => {
     farmApi.list().then(setFarms).catch(() => setFarms([]))
@@ -32,41 +31,28 @@ export function SensorMonitorPage() {
     return () => { active = false }
   }, [farmId])
 
-  useEffect(() => {
-    const controller = new AbortController()
-    const { signal } = controller
-    const filters = { farmId: farmId || undefined, zoneId: zoneId || undefined, sensorType: type || undefined }
-    setError('')
-    setLoading(true)
-    setNodes([])
-    setLatest([])
+  // Nodes provide backend status/lastSeenAt, so refresh that resource too.
+  // Farm/zone lookups remain outside polling. Keep successful resources independently.
+  const nodeLoader = useCallback((signal: AbortSignal) => sensorApi.list({
+    farmId: farmId || undefined, zoneId: zoneId || undefined, sensorType: type || undefined,
+  }, signal), [farmId, zoneId, type])
+  // Do not require reading location metadata: legacy rows are joined to filtered nodes by ID/UID.
+  const readingLoader = useCallback((signal: AbortSignal) => sensorApi.latest({
+    sensorType: type || undefined,
+  }, signal), [type])
+  const nodeResource = usePollingResource(JSON.stringify([farmId, zoneId, type]), nodeLoader, 5000)
+  const readingResource = usePollingResource(type, readingLoader, 5000)
+  const nodes = nodeResource.data ?? []
+  const latest = readingResource.data ?? []
+  const loading = nodeResource.loading || readingResource.loading
+  const error = [nodeResource.error, readingResource.error].filter(Boolean).join(' ')
 
-    // Sensor nodes supply the location and status. Sensor Data supplies the readings.
-    Promise.allSettled([
-      sensorApi.list(filters, signal),
-      sensorApi.latest({ sensorType: filters.sensorType }, signal),
-    ]).then(([nodeResult, readingResult]) => {
-      if (signal.aborted) return
-      if (nodeResult.status === 'fulfilled') setNodes(nodeResult.value)
-      if (readingResult.status === 'fulfilled') setLatest(readingResult.value)
-      const failure = [nodeResult, readingResult].find((result) => result.status === 'rejected')
-      if (failure) setError(getErrorMessage(failure.reason))
-      setLoading(false)
-    })
-
-    return () => controller.abort()
-  }, [farmId, zoneId, type])
-
-  const latestByNode = new Map(latest.map((reading) => [reading.sensorNodeId, reading]))
+  const latestByNode = groupLatestSensorReadings(nodes, latest, type || undefined)
   const zonesById = new Map(zones.map((zone) => [zone.id, zone.name]))
   const monitoredNodes = nodes.map((node) => {
-    const reading = latestByNode.get(node.id) ?? latestByNode.get(node.code)
     return {
       ...node,
-      sensorType: reading?.sensorType ?? node.sensorType,
-      lastValue: reading?.value,
-      unit: reading && readingScaleLabel(reading),
-      measuredAt: reading?.recordedAt,
+      readings: latestByNode.get(node.id) ?? [],
       zoneName: node.zoneId && zonesById.get(node.zoneId),
     }
   })
@@ -82,8 +68,7 @@ export function SensorMonitorPage() {
           <p className="font-medium">{n.name} ({n.code})</p>
           <p>Trạng thái: {sensorStatusBadge(n.status)}</p>
           <p>Lần cuối kết nối: {formatDate(n.lastSeenAt)}</p>
-          <p>Giá trị đo: {formatNumber(n.lastValue)} {n.unit}</p>
-          <p>Thời điểm đo: {formatDate(n.measuredAt)}</p>
+          <SensorNodeReadings readings={n.readings} />
           <p>Phân khu: {n.zoneName || '—'}</p>
         </div>
       ),
@@ -92,7 +77,7 @@ export function SensorMonitorPage() {
   return (
     <div>
       <PageHeader title="Giám sát cảm biến" description="Xem trạng thái kết nối của các nút cảm biến trên bản đồ trang trại." />
-      <ErrorBox message={error} />
+      <ErrorBox message={error ? `${error} Dữ liệu có thể chưa được cập nhật; đang giữ dữ liệu tải thành công gần nhất (nếu có).` : ''} />
       <div className="mb-4 grid gap-2 sm:grid-cols-3">
         <Select value={farmId} onChange={(e) => { setFarmId(e.target.value); setZoneId('') }}>
           <option value="">Tất cả trang trại</option>
@@ -117,9 +102,7 @@ export function SensorMonitorPage() {
               <p className="font-medium">{n.name}</p>
               {sensorStatusBadge(n.status)}
             </div>
-            <p className="text-sm text-gray-500">{SENSOR_TYPE_LABEL[n.sensorType]}</p>
-            <p className="mt-2 text-2xl font-semibold">{formatNumber(n.lastValue)} <span className="text-sm text-gray-500">{n.unit}</span></p>
-            <p className="text-xs text-gray-400">Thời điểm đo {formatDate(n.measuredAt)}</p>
+            <SensorNodeReadings readings={n.readings} />
             <p className="text-xs text-gray-400">Lần cuối kết nối {formatDate(n.lastSeenAt)}</p>
           </Card>
         ))}

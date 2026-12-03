@@ -5,13 +5,15 @@ import {
   useMemo,
   useState,
   useCallback,
+  useEffect,
+  useRef,
   type ReactNode,
 } from 'react'
 
 import { authApi } from './api/authApi'
 import type { User } from './types/auth'
-import { useEffect } from 'react'          // gộp vào import react có sẵn
 import { accountApi } from './api/admin/accountApi'
+import { endPushSession, preparePushAccount } from './pushNotifications'
 
 type AuthContextValue = {
   user: User | null
@@ -53,6 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(readStoredUser)
   const [token, setToken] = useState<string | null>(readStoredToken)
   const [loading, setLoading] = useState(false)
+  const logoutInFlight = useRef<Promise<void> | null>(null)
 
   const login = useCallback(async (
     email: string,
@@ -66,6 +69,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         email,
         password,
       })
+      await logoutInFlight.current
+      await preparePushAccount(response.user.userId)
+      await logoutInFlight.current
+      const previousUser = readStoredUser()
+      if (previousUser && previousUser.userId !== response.user.userId) {
+        window.dispatchEvent(new Event('notifications-session-ended'))
+      }
 
       const storage = remember ? localStorage : sessionStorage
       const other = remember ? sessionStorage : localStorage
@@ -87,10 +97,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const logout = useCallback(async (): Promise<void> => {
-    const refreshToken =
-      localStorage.getItem('refreshToken') ||
-      sessionStorage.getItem('refreshToken')
+  const logout = useCallback((): Promise<void> => {
+    if (logoutInFlight.current) return logoutInFlight.current
+
+    const operation = (async () => {
+      const userId = user?.userId ?? readStoredUser()?.userId
+      window.dispatchEvent(new Event('notifications-session-ended'))
+      if (userId) await endPushSession(userId)
+      const storedUser = readStoredUser()
+      if (storedUser && userId && storedUser.userId !== userId) {
+        setToken(null)
+        setUser(null)
+        return
+      }
+      const refreshToken =
+        localStorage.getItem('refreshToken') ||
+        sessionStorage.getItem('refreshToken')
 
       try {
         // Thu hồi Refresh Token ở Backend
@@ -100,24 +122,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch (error) {
         console.error('Không thể thu hồi Refresh Token:', error)
       } finally {
-        // Luôn xóa dữ liệu đăng nhập ở Frontend
-        localStorage.removeItem('token')
-        localStorage.removeItem('refreshToken')
-        localStorage.removeItem('user')
+        const latestUser = readStoredUser()
+        if (!latestUser || latestUser.userId === userId) {
+          localStorage.removeItem('token')
+          localStorage.removeItem('refreshToken')
+          localStorage.removeItem('user')
 
-        sessionStorage.removeItem('token')
-        sessionStorage.removeItem('refreshToken')
-        sessionStorage.removeItem('user')
+          sessionStorage.removeItem('token')
+          sessionStorage.removeItem('refreshToken')
+          sessionStorage.removeItem('user')
+        }
 
         setToken(null)
         setUser(null)
       }
-    }, [])
+    })()
+    logoutInFlight.current = operation
+    const finish = () => { logoutInFlight.current = null }
+    void operation.then(finish, finish)
+    return operation
+  }, [user?.userId])
 
   const refreshUser = useCallback(async (): Promise<void> => {
-    if (!readStoredToken()) return
+    const access = readStoredToken()
+    const userId = readStoredUser()?.userId
+    if (!access) return
 
     const fresh = await accountApi.getMe()
+    const currentAccess = readStoredToken()
+    const currentUserId = readStoredUser()?.userId
+    if (!currentAccess || (currentUserId && currentUserId !== fresh.userId)) return
+    if (userId ? currentUserId !== userId : currentAccess !== access) return
 
     // Ghi lại vào đúng storage đang giữ token
     const storage =
@@ -136,9 +171,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [token, refreshUser])
 
   const value = useMemo(
-  () => ({ user, token, loading, login, logout, refreshUser }),
-  [user, token, loading, login, logout, refreshUser],
-)
+    () => ({ user, token, loading, login, logout, refreshUser }),
+    [user, token, loading, login, logout, refreshUser],
+  )
   return (
     <AuthContext.Provider value={value}>
       {children}

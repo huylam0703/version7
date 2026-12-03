@@ -5,6 +5,7 @@ import {
   Bell,
   ChevronLeft,
   FileBarChart,
+  Crosshair,
   GitCompare,
   History,
   LandPlot,
@@ -24,9 +25,11 @@ import {
   X,
 } from 'lucide-react'
 import { homePathByRole, useAuth } from '../AuthContext'
-import { notificationApi } from '../api'
-import type { NotificationItem, UserRole } from '../types'
+import type { User, UserRole } from '../types/auth'
 import { formatDate } from '../helpers'
+import { enablePush, pushEnabled } from '../pushNotifications'
+import { Button, ErrorBox } from './Ui'
+import { useNotifications } from './useNotifications'
 
 type NavItem = { to: string; label: string; icon: typeof LayoutDashboard; roles: UserRole[]; group: string }
 
@@ -37,14 +40,15 @@ const NAV: NavItem[] = [
   { to: '/sensors/monitor', label: 'Giám sát cảm biến', icon: Activity, roles: ['ADMIN'], group: 'Cảm biến' },
   { to: '/sensors/history', label: 'Lịch sử dữ liệu cảm biến', icon: History, roles: ['ADMIN'], group: 'Cảm biến' },
   { to: '/sensors/compare', label: 'So sánh dữ liệu', icon: GitCompare, roles: ['ADMIN'], group: 'Cảm biến' },
-  { to: '/alerts', label: 'Quản lý cảnh báo', icon: TriangleAlert, roles: ['ADMIN'], group: 'Cảnh báo' },
+  { to: '/alerts', label: 'Quản lý cảnh báo', icon: TriangleAlert, roles: ['ADMIN', 'OPERATOR'], group: 'Cảnh báo' },
   { to: '/alerts/thresholds', label: 'Ngưỡng cảnh báo', icon: SlidersHorizontal, roles: ['ADMIN'], group: 'Cảnh báo' },
   { to: '/reports', label: 'Báo cáo', icon: FileBarChart, roles: ['ADMIN'], group: 'Quản trị' },
   { to: '/users', label: 'Quản lý người dùng', icon: Users, roles: ['ADMIN'], group: 'Quản trị' },
   { to: '/operator', label: 'Tổng quan vận hành', icon: LayoutDashboard, roles: ['OPERATOR'], group: 'Tổng quan' },
+  { to: '/flight-monitoring', label: 'Giám sát chuyến bay', icon: Crosshair, roles: ['OPERATOR'], group: 'Nhiệm vụ' },
   { to: '/nodes', label: 'Nút cảm biến', icon: Radio, roles: ['ADMIN', 'OPERATOR'], group: 'Thiết bị' },
-  { to: '/uavs', label: 'Thiết bị bay UAV', icon: Plane, roles: ['OPERATOR'], group: 'Thiết bị' },
-  { to: '/gateways', label: 'Bộ thu di động', icon: Router, roles: ['OPERATOR'], group: 'Thiết bị' },
+  { to: '/uavs', label: 'Thiết bị bay UAV', icon: Plane, roles: ['ADMIN', 'OPERATOR'], group: 'Thiết bị' },
+  { to: '/gateways', label: 'Bộ thu di động', icon: Router, roles: ['ADMIN', 'OPERATOR'], group: 'Thiết bị' },
   { to: '/missions', label: 'Nhiệm vụ', icon: Waypoints, roles: ['OPERATOR'], group: 'Nhiệm vụ' },
   { to: '/missions/new', label: 'Tạo nhiệm vụ', icon: Plus, roles: ['OPERATOR'], group: 'Nhiệm vụ' },
   { to: '/notifications', label: 'Thông báo', icon: Bell, roles: ['ADMIN', 'OPERATOR'], group: 'Tài khoản' },
@@ -61,48 +65,39 @@ function crumbs(path: string) {
 
 export function AppLayout() {
   const { user, token, logout } = useAuth()
+  if (!token || !user) return <Navigate to="/login" replace />
+
+  return <AuthenticatedLayout key={user.userId + ':' + user.role} user={user} logout={logout} />
+}
+
+function AuthenticatedLayout({ user, logout }: { user: User; logout: () => Promise<void> }) {
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [notesOpen, setNotesOpen] = useState(false)
   const [query, setQuery] = useState('')
-  const [notes, setNotes] = useState<NotificationItem[]>([])
-  const [unread, setUnread] = useState(0)
   const location = useLocation()
   const navigate = useNavigate()
+  const notifications = useNotifications(user.userId, user.role, notesOpen || location.pathname === '/notifications')
+  const { inbox, unread, sessionActive, pending, actionError, refresh, change } = notifications
+  const userId = user.userId
 
   useEffect(() => {
-    if (!token || (user?.role !== 'ADMIN' && user?.role !== 'OPERATOR')) {
-      setNotes([])
-      setUnread(0)
-      return
-    }
-    let active = true
-    const refresh = () => {
-      notificationApi.unreadCount().then((count) => { if (active) setUnread(count) }).catch(() => {})
-      if (notesOpen) notificationApi.list().then((items) => { if (active) setNotes(items) }).catch(() => {})
-    }
-    refresh()
-    const interval = window.setInterval(refresh, 10000)
-    window.addEventListener('notifications-changed', refresh)
-    return () => {
-      active = false
-      window.clearInterval(interval)
-      window.removeEventListener('notifications-changed', refresh)
-    }
-  }, [location.pathname, notesOpen, token, user?.role])
+    if (pushEnabled(userId)) void enablePush(userId, false).catch(() => {})
+  }, [userId])
 
   const items = useMemo(
-    () => (user ? NAV.filter((item) => item.roles.includes(user.role)) : []),
-    [user],
+    () => NAV.filter((item) => item.roles.includes(user.role)),
+    [user.role],
   )
   const matches = query.trim()
     ? items.filter((item) => item.label.toLowerCase().includes(query.trim().toLowerCase()))
     : []
   const trail = crumbs(location.pathname)
 
-  if (!token || !user) {
-    return <Navigate to="/login" replace />
+  function openInbox() {
+    setNotesOpen(false)
+    navigate('/notifications')
   }
 
   const sidebar = (compact: boolean) => (
@@ -207,11 +202,16 @@ export function AppLayout() {
             ) : null}
           </div>
           <div className="relative">
-            <button onClick={() => { setNotesOpen((value) => !value); setMenuOpen(false) }} className="relative rounded-xl p-2 hover:bg-stone-100">
+            <button
+              aria-label={unread.value === null ? 'Thông báo' : `Thông báo, ${unread.value} chưa đọc`}
+              aria-expanded={notesOpen}
+              onClick={() => { setNotesOpen((value) => !value); setMenuOpen(false) }}
+              className="relative rounded-xl p-2 hover:bg-stone-100"
+            >
               <Bell className="h-4 w-4" />
-              {unread > 0 ? (
+              {unread.value !== null && unread.value > 0 ? (
                 <span className="absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] text-white">
-                  {unread}
+                  {unread.value}
                 </span>
               ) : null}
             </button>
@@ -219,20 +219,29 @@ export function AppLayout() {
               <div className="absolute right-0 mt-2 w-80 rounded-2xl border border-line bg-surface p-2 shadow-xl">
                 <div className="flex items-center justify-between px-2 py-1">
                   <p className="text-sm font-semibold">Thông báo</p>
-                  <button className="text-xs text-brand" onClick={() => navigate('/notifications')}>Xem tất cả</button>
+                  <button className="text-xs text-brand" onClick={openInbox}>Xem tất cả</button>
                 </div>
-                {notes.slice(0, 4).map((note) => (
+                <ErrorBox message={actionError} />
+                <ErrorBox message={unread.error && 'Chưa cập nhật được số thông báo chưa đọc. ' + unread.error} />
+                <ErrorBox message={inbox.error} />
+                {sessionActive && (inbox.error || unread.error) && (
+                  <Button variant="outline" onClick={refresh} disabled={inbox.loading || unread.loading || pending}>Thử lại</Button>
+                )}
+                {!inbox.error && (inbox.value === null || inbox.loading) && (
+                  <p role="status" className="px-2 py-2 text-xs text-muted">
+                    {inbox.value === null ? 'Đang tải thông báo…' : 'Đang cập nhật…'}
+                  </p>
+                )}
+                {inbox.value?.length === 0 && !inbox.loading && !inbox.error && (
+                  <p className="px-2 py-2 text-sm text-muted">Chưa có thông báo.</p>
+                )}
+                {inbox.value?.slice(0, 5).map((note) => (
                   <button
                     key={note.id}
-                    className="block w-full rounded-xl px-2 py-2 text-left hover:bg-stone-50"
-                    onClick={() => {
-                      if (!note.isRead) {
-                        notificationApi.markRead(note.id)
-                          .then(() => window.dispatchEvent(new Event('notifications-changed')))
-                          .catch(() => {})
-                      }
-                      setNotesOpen(false)
-                      navigate('/notifications')
+                    disabled={pending}
+                    className="block w-full rounded-xl px-2 py-2 text-left hover:bg-stone-50 disabled:opacity-50"
+                    onClick={async () => {
+                      if (note.isRead || await change('read', note.id)) openInbox()
                     }}
                   >
                     <p className={`text-sm ${note.isRead ? 'text-stone-500' : 'font-medium'}`}>{note.title}</p>
@@ -277,7 +286,7 @@ export function AppLayout() {
           </div>
         </header>
         <main className="flex-1 p-4 md:p-6">
-          <Outlet />
+          <Outlet context={notifications} />
         </main>
       </div>
     </div>

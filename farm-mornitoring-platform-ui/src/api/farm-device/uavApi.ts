@@ -6,13 +6,6 @@ import type {
 } from '../../types/uav'
 import { listAll } from '../pagination'
 
-interface UavPage {
-  items: UavDto[]
-  page: number
-  pageSize: number
-  total: number
-}
-
 const toUav = (u: UavDto): Uav => ({
   id: u.uavId,
   farmId: u.farmId,
@@ -20,45 +13,21 @@ const toUav = (u: UavDto): Uav => ({
   name: u.name,
   model: u.model,
   maxFlightMin: u.maxFlightMin,
+  homeLat: u.homeLat,
+  homeLng: u.homeLng,
   status: u.status.toLowerCase() as UavStatus,
 })
 
 export const uavApi = {
-  list: async (farmId?: string): Promise<Uav[]> => {
-    const params = {
-      farmId,
-      page: 1,
-      pageSize: 100,
-    }
+  list: async (farmId?: string, status?: UavStatus, signal?: AbortSignal): Promise<Uav[]> =>
+    (await listAll<UavDto>('/v1/uavs', {
+      farmId: farmId || undefined,
+      status: status?.toUpperCase(),
+    }, signal)).map(toUav),
 
-    const { data } = await axiosClient.get<UavPage>(
-      '/v1/uavs',
-      { params }
-    )
-
-    const items = [...data.items]
-    const totalPages = Math.ceil(data.total / data.pageSize)
-
-    for (let page = 2; page <= totalPages; page++) {
-      const result = await axiosClient.get<UavPage>(
-        '/v1/uavs',
-        {
-          params: {
-            ...params,
-            page,
-          },
-        }
-      )
-
-      items.push(...result.data.items)
-    }
-
-    return items.map(toUav)
-  },
-
-  get: async (id: string): Promise<Uav> => {
+  get: async (id: string, signal?: AbortSignal): Promise<Uav> => {
     const { data } = await axiosClient.get<UavDto>(
-      `/v1/uavs/${id}`
+      `/v1/uavs/${id}`, { signal }
     )
 
     return toUav(data)
@@ -73,6 +42,8 @@ export const uavApi = {
         name: body.name,
         model: body.model,
         maxFlightMin: body.maxFlightMin,
+        homeLat: body.homeLat,
+        homeLng: body.homeLng,
       }
     )
 
@@ -89,6 +60,8 @@ export const uavApi = {
         name: body.name,
         model: body.model,
         maxFlightMin: body.maxFlightMin,
+        homeLat: body.homeLat,
+        homeLng: body.homeLng,
         status: body.status?.toUpperCase(),
       }
     )

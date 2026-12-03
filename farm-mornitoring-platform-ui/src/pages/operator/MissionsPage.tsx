@@ -1,32 +1,36 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useRef } from 'react'
 import { Link } from 'react-router-dom'
-import { getErrorMessage, missionApi } from '../../api'
+import { missionApi } from '../../api'
+import { usePollingResource } from '../../hooks/usePollingResource'
 import type { Mission } from '../../types'
 import { Button, Card, Empty, ErrorBox, PageHeader, Table, missionBadge } from '../../components/Ui'
 import { formatDate } from '../../helpers'
 
 export function MissionsPage() {
-  const [items, setItems] = useState<Mission[]>([])
-  const [error, setError] = useState('')
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => {
-    const fetchMissions = async () => {
-      try {
-        setLoading(true)
-        setError('')
-
-        const data = await missionApi.list()
-        setItems(data)
-      } catch (e) {
-        setError(getErrorMessage(e))
-      } finally {
-        setLoading(false)
+  const nameCache = useRef({
+    names: new Map<string, Pick<Mission, 'farmName' | 'uavName' | 'gatewayName'>>(),
+    loadedAt: 0,
+  })
+  const loader = useCallback(async (signal: AbortSignal) => {
+    // Refresh display names at most once a minute, not on every polling cycle.
+    const includeNames = !nameCache.current.loadedAt || Date.now() - nameCache.current.loadedAt >= 60000
+    const rows = await missionApi.list(signal, includeNames)
+    signal.throwIfAborted()
+    if (includeNames) {
+      for (const row of rows) {
+        const previous = nameCache.current.names.get(row.id)
+        nameCache.current.names.set(row.id, {
+          farmName: row.farmName ?? previous?.farmName,
+          uavName: row.uavName ?? previous?.uavName,
+          gatewayName: row.gatewayName ?? previous?.gatewayName,
+        })
       }
+      nameCache.current.loadedAt = Date.now()
     }
-
-    fetchMissions()
+    return rows.map(row => ({ ...row, ...nameCache.current.names.get(row.id) }))
   }, [])
+  const { data, error, loading } = usePollingResource('mission-list', loader, 5000)
+  const items = data ?? []
 
   return (
     <div>
@@ -35,7 +39,7 @@ export function MissionsPage() {
         description="Lập kế hoạch và theo dõi các nhiệm vụ thu thập dữ liệu. Nền tảng này không điều khiển chuyến bay."
         actions={<Link to="/missions/new"><Button>Tạo nhiệm vụ</Button></Link>}
       />
-      <ErrorBox message={error} />
+      <ErrorBox message={error ? `${error} Danh sách có thể chưa được cập nhật; đang giữ dữ liệu tải thành công gần nhất (nếu có).` : ''} />
       <Card>
         {loading ? (
           <p className="p-4 text-gray-500">Đang tải nhiệm vụ...</p>
@@ -55,9 +59,11 @@ export function MissionsPage() {
                     Theo dõi
                   </Link>
 
-                  <Link className="text-brand" to={`/missions/${m.id}/edit`}>
-                    Chỉnh sửa
-                  </Link>
+                  {(m.status === 'draft' || m.status === 'planned') && (
+                    <Link className="text-brand" to={`/missions/${m.id}/edit`}>
+                      Chỉnh sửa
+                    </Link>
+                  )}
 
                   <Link className="text-brand" to={`/missions/${m.id}/results`}>
                     Kết quả
