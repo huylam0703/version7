@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 
 using UserAuthService.Application.Queries;
 using UserAuthService.Application.Queries.Users;
-using UserAuthService.Domain.Entity;
+using UserAuthService.Domain.Enums;
 
 namespace UserAuthService.Api.Controllers
 {

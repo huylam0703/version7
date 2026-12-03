@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Text;
 
-namespace UserAuthService.Domain.Entity;
+namespace UserAuthService.Domain.Enums;
 
 public static class FarmRole
 {

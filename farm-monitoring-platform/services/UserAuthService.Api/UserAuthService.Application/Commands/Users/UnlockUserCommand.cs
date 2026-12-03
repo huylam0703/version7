@@ -3,7 +3,7 @@ using Farm.BuildingBlocks.Application;
 
 using UserAuthService.Domain.Dtos;
 using UserAuthService.Domain.Dtos.Mapper;
-using UserAuthService.Domain.Entity;
+using UserAuthService.Domain.Enums;
 using UserAuthService.Domain.Interfaces.Services;
 
 namespace UserAuthService.Application.Commands.Users

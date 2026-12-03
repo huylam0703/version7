@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 using UserAuthService.Domain.Entity;
+using UserAuthService.Domain.Enums;
 using UserAuthService.Domain.Interfaces.Services;
 using UserAuthService.Domain.Interfaces.Utilities;
 using UserAuthService.Domain.Settings;

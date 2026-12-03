@@ -2,6 +2,8 @@
 
 Service Java 21 chạy mặc định trên cổng `8084`, dùng SQL Server và database `sensor_data_db`. Swagger UI nằm ở `/swagger-ui/index.html` và OpenAPI ở `/v3/api-docs`.
 
+[Apache NiFi](nifi/README.md) có thể chạy kèm Docker Compose để nhập các file JSON theo lô qua API `POST /api/v1/sync-batches`.
+
 ## Chuẩn bị SQL Server
 
 Áp dụng [migration 03](../../deploy/sql/03_sensor_reading_metadata.sql) sau khi tạo bảng. Compose chạy các file trong `deploy/sql` khi job `db-init` chạy. Tiếp theo, chạy [migration 04](sql/04_sensor_reading_queries.sql) bằng SQL client có quyền sửa schema trước khi khởi động phiên bản SCRUM-80. Migration 04 nằm trong thư mục của Sensor Data Service và cần chạy riêng, trên một kết nối SQL, kể cả với database cài qua Compose. Có thể chạy lại các migration. Bản ghi cũ giữ giá trị và nhận `null` ở các cột mới.

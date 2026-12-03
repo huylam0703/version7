@@ -21,6 +21,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import vn.farm.sensordata.application.ReadingRedisCache;
 import vn.farm.sensordata.application.SensorReadingService;
+import vn.farm.sensordata.domain.ReadingContext;
 import vn.farm.sensordata.domain.ReadingValueKind;
 import vn.farm.sensordata.domain.SensorReading;
 import vn.farm.sensordata.persistence.SensorReadingRepository;
@@ -28,6 +29,7 @@ import vn.farm.sensordata.persistence.SensorReadingRepository;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.*;
@@ -223,6 +225,8 @@ class SensorReadingApiTest {
         raw.setUnit("ADC_COUNT");
         raw.setAdcResolutionBits(12);
         raw.setValidationStatus("INVALID");
+        raw.setContext(new ReadingContext(UUID.fromString("12345678-1234-1234-1234-123456789abc"),
+                null, null, null));
         when(repository.findAll(any(Pageable.class))).thenReturn(new PageImpl<>(List.of(raw, legacy)));
 
         mvc.perform(get(PATH).param("limit", "501"))
@@ -233,6 +237,7 @@ class SensorReadingApiTest {
                 .andExpect(jsonPath("$[0].valueKind").value("ADC_RAW"))
                 .andExpect(jsonPath("$[0].adcResolutionBits").value(12))
                 .andExpect(jsonPath("$[0].validationStatus").value("INVALID"))
+                .andExpect(jsonPath("$[0].context").doesNotHaveJsonPath())
                 .andExpect(jsonPath("$[1].sensorType").value("TEMPERATURE"))
                 .andExpect(jsonPath("$[1].unit").isEmpty());
 

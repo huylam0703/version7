@@ -10,7 +10,7 @@ using FluentValidation;
 
 using MediatR;
 
-using UserAuthService.Domain.Entity;
+using UserAuthService.Domain.Enums;
 using UserAuthService.Domain.Interfaces.Services;
 
 namespace UserAuthService.Application.Commands.Auth;
