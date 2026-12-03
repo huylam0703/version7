@@ -21,6 +21,27 @@ const statuses = ['ACTIVE', 'INACTIVE', 'MAINTENANCE', 'LOST'] as const
 const labels = ['Hoạt động', 'Không hoạt động', 'Bảo trì', 'Mất tín hiệu']
 type Range = '24h' | '7d' | '30d'
 
+const missionStatusMessage = /^Mission ([\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})( ended with status .+)$/i
+
+async function loadRecentAlerts(farmId: string | undefined, signal: AbortSignal): Promise<AlertItem[]> {
+  const alerts = await alertApi.recent(farmId, signal)
+  const rows = alerts.map((alert) => {
+    const match = alert.message?.match(missionStatusMessage)
+    return { alert, missionId: match ? alert.missionId ?? match[1] : undefined, statusMessage: match?.[2] }
+  })
+  const missionIds = new Set(rows.flatMap(({ missionId }) => missionId ? [missionId] : []))
+  const missionNames = new Map(await Promise.all([...missionIds].map(async (id) => {
+    const mission = await missionApi.get(id, signal).catch(() => undefined)
+    return [id, mission?.name?.trim()] as const
+  })))
+
+  return rows.map(({ alert, missionId, statusMessage }) => {
+    if (!missionId) return alert
+    const name = missionNames.get(missionId) || 'không rõ tên'
+    return { ...alert, message: `Mission ${name}${statusMessage}` }
+  })
+}
+
 function SensorChart({ title, state, color }: { title: string; state: Load<ChartSeries>; color: string }) {
   return <>
     <h3 className="mb-3 font-medium">{title}{state.data?.unit ? ` (${state.data.unit})` : ''}</h3>
@@ -67,7 +88,7 @@ export function DashboardPage() {
     run(dashboardApi.missionSummary(selected, controller.signal), setMissionSummary)
     run(dashboardApi.alertSummary(selected, controller.signal), setAlertSummary)
     run(dashboardApi.lastCollection(selected, controller.signal), setLastCollection)
-    run(alertApi.recent(selected, controller.signal), setAlerts)
+    run(loadRecentAlerts(selected, controller.signal), setAlerts)
     run(missionApi.recent({ farmId: selected, size: 5 }, controller.signal), setMissions)
     return () => { live = false; controller.abort() }
   }, [farmId])
