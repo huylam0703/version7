@@ -5,21 +5,35 @@ using NotificationService.Infrastructure.Data;
 
 namespace NotificationService.Infrastructure.Services;
 
-public class NotificationWriteService : INotificationService
+internal sealed class NotificationStore(NotificationDbContext database) : INotificationStore
 {
-    private readonly NotificationDbContext _context;
-
-    public NotificationWriteService(NotificationDbContext context)
+    public async Task<IReadOnlyList<Notification>> GetByUserIdAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default)
     {
-        _context = context;
+        return await database.Notifications
+            .AsNoTracking()
+            .Where(n => n.UserId == userId)
+            .OrderByDescending(n => n.CreatedAt)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<int> GetUnreadCountAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        return await database.Notifications
+            .CountAsync(
+                n => n.UserId == userId && !n.IsRead,
+                cancellationToken);
     }
 
     public async Task<Guid> CreateAsync(
         Notification notification,
         CancellationToken cancellationToken = default)
     {
-        _context.Notifications.Add(notification);
-        await _context.SaveChangesAsync(cancellationToken);
+        database.Notifications.Add(notification);
+        await database.SaveChangesAsync(cancellationToken);
         return notification.Id;
     }
 
@@ -28,7 +42,7 @@ public class NotificationWriteService : INotificationService
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        var ownedNotification = _context.Notifications
+        var ownedNotification = database.Notifications
             .Where(n => n.Id == notificationId && n.UserId == userId);
 
         // Only the first update sets ReadAt, even when requests run concurrently.
@@ -47,7 +61,7 @@ public class NotificationWriteService : INotificationService
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        return await _context.Notifications
+        return await database.Notifications
             .Where(n => n.UserId == userId && !n.IsRead)
             .ExecuteUpdateAsync(
                 setters => setters
@@ -61,7 +75,7 @@ public class NotificationWriteService : INotificationService
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        var deletedCount = await _context.Notifications
+        var deletedCount = await database.Notifications
             .Where(n => n.Id == notificationId && n.UserId == userId)
             .ExecuteDeleteAsync(cancellationToken);
 

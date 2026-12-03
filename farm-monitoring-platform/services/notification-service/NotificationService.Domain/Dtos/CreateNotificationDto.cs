@@ -1,7 +1,7 @@
 
 using System.ComponentModel.DataAnnotations;
 
-namespace NotificationService.Api.DTOs;
+namespace NotificationService.Domain.Dtos;
 
 public class CreateNotificationDto
 {

@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using NotificationService.Infrastructure.Data;
 
-namespace NotificationService.Api.Migrations;
+namespace NotificationService.Infrastructure.Migrations;
 
 [DbContext(typeof(NotificationDbContext))]
 [Migration("20261116150000_AddSourceEventId")]

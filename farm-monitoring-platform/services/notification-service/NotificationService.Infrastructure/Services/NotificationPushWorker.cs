@@ -1,10 +1,14 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using FirebaseAdmin;
 using FirebaseAdmin.Messaging;
 using Google.Apis.Auth.OAuth2;
 using Microsoft.EntityFrameworkCore;
 using NotificationService.Infrastructure.Data;
 
-namespace NotificationService.Api.Services;
+namespace NotificationService.Infrastructure.Services;
 
 public sealed class NotificationPushWorker(
     IConfiguration configuration, IServiceScopeFactory scopes, ILogger<NotificationPushWorker> logger)

@@ -1,83 +1,44 @@
+using System.Net.Mail;
 using System.Text.Json;
-using Microsoft.Data.SqlClient;
-using Microsoft.EntityFrameworkCore;
-using NotificationService.Domain.Entities;
-using NotificationService.Infrastructure.Data;
 
-namespace NotificationService.Api.Services;
+namespace NotificationService.Application.Events;
 
 public sealed class InvalidNotificationEventException(string message, Exception? inner = null)
     : Exception(message, inner);
 
 public sealed class NotificationEventProcessor(
-    NotificationDbContext database,
-    NotificationRecipients recipients,
-    IConfiguration configuration)
+    INotificationEventStore events,
+    INotificationRecipients recipients,
+    NotificationDeliveryOptions options)
 {
     public async Task ProcessAsync(ReadOnlyMemory<byte> body, CancellationToken cancellationToken)
     {
         var notificationEvent = Parse(body);
-        if (notificationEvent is null) return;
-        if (await database.ProcessedNotificationEvents.AnyAsync(
-                e => e.EventId == notificationEvent.EventId, cancellationToken)) return;
+        if (notificationEvent is null ||
+            await events.ContainsAsync(notificationEvent.EventId, cancellationToken))
+            return;
 
-        var targets = await recipients.GetAsync(cancellationToken);
-        database.ProcessedNotificationEvents.Add(new ProcessedNotificationEvent
-        {
-            EventId = notificationEvent.EventId,
-            EventType = notificationEvent.EventType,
-            ProcessedAt = DateTime.UtcNow
-        });
+        var targets = ValidateRecipients(await recipients.GetAsync(cancellationToken));
+        await events.SaveAsync(notificationEvent, targets, options.EmailEnabled, options.PushEnabled, cancellationToken);
+    }
 
-        foreach (var target in targets)
-        {
-            var notification = new Notification
-            {
-                UserId = target.UserId,
-                SourceEventId = notificationEvent.EventId,
-                Title = notificationEvent.Title,
-                Message = notificationEvent.Message,
-                Type = notificationEvent.EventType == "alert.created" ? "ALERT" : "MISSION"
-            };
-            database.Notifications.Add(notification);
-            if (configuration.GetValue("Push:Enabled", false))
-            {
-                var subscriptions = await database.PushSubscriptions
-                    .Where(s => s.UserId == target.UserId).Select(s => s.Id).ToListAsync(cancellationToken);
-                database.PushDeliveries.AddRange(subscriptions.Select(id => new PushDelivery
-                {
-                    NotificationId = notification.Id,
-                    SubscriptionId = id
-                }));
-            }
-            if (configuration.GetValue("Email:Enabled", false))
-                database.NotificationEmails.Add(new NotificationEmail
-                {
-                    EventId = notificationEvent.EventId,
-                    UserId = target.UserId,
-                    Recipient = target.Email!,
-                    Subject = notificationEvent.Title,
-                    Body = notificationEvent.Message
-                });
-        }
-
-        try
-        {
-            // Commit the receipt, inbox entries and delivery jobs together.
-            await database.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateException exception) when (exception.InnerException is SqlException { Number: 2601 or 2627 })
-        {
-            // Another consumer may have committed this event after our initial lookup.
-            database.ChangeTracker.Clear();
-            if (!await database.ProcessedNotificationEvents.AnyAsync(
-                    e => e.EventId == notificationEvent.EventId, cancellationToken)) throw;
-        }
+    private IReadOnlyList<NotificationRecipient> ValidateRecipients(IReadOnlyList<NotificationRecipient> recipients)
+    {
+        if (recipients.Count == 0 || recipients.Any(r => r.UserId == Guid.Empty))
+            throw new InvalidOperationException("No valid notification recipients are available");
+        if (options.EmailEnabled &&
+            recipients.Any(r => string.IsNullOrWhiteSpace(r.Email) ||
+                !MailAddress.TryCreate(r.Email, out var address) || address.Address != r.Email))
+            throw new InvalidOperationException("Email delivery requires a valid address for every recipient");
+        if (recipients.GroupBy(r => r.UserId).Any(g => g.Select(r => r.Email).Distinct().Count() > 1))
+            throw new InvalidOperationException("Conflicting email addresses for the same recipient");
+        return recipients.DistinctBy(r => r.UserId).ToArray();
     }
 
     private NotificationEvent? Parse(ReadOnlyMemory<byte> body)
     {
-        var missionSource = configuration["Notifications:MissionSource"] ?? "Direct";
+
+        var missionSource = options.MissionSource;
         if (missionSource is not ("Direct" or "Alert"))
             throw new InvalidOperationException("Notifications:MissionSource must be Direct or Alert");
         try
@@ -112,7 +73,7 @@ public sealed class NotificationEventProcessor(
                 var title = legacySensorCode is null
                     ? $"Alert {severity}: {type}"
                     : $"Alert {severity}: {type} ({legacySensorCode})";
-                return new NotificationEvent(eventId, eventType, title, message);
+                return new NotificationEvent(eventId, eventType, "ALERT", title, message);
             }
 
             if (eventType == "mission.status_changed")
@@ -126,7 +87,7 @@ public sealed class NotificationEventProcessor(
                 if (status is not ("DRAFT" or "PLANNED" or "RUNNING" or "COMPLETED" or "PARTIAL" or "FAILED" or "CANCELLED"))
                     throw new InvalidNotificationEventException("Unknown mission status");
                 if (missionSource == "Alert" || status is not ("FAILED" or "PARTIAL")) return null;
-                return new NotificationEvent(eventId, eventType, $"Mission {status}",
+                return new NotificationEvent(eventId, eventType, "MISSION", $"Mission {status}",
                     $"Mission {missionId} changed to {status}.");
             }
 
@@ -154,5 +115,5 @@ public sealed class NotificationEventProcessor(
         return value.GetString()!;
     }
 
-    private sealed record NotificationEvent(Guid EventId, string EventType, string Title, string Message);
+
 }

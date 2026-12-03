@@ -1,9 +1,9 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace NotificationService.Api.Migrations
+namespace NotificationService.Infrastructure.Migrations
 {
     /// <inheritdoc />
     public partial class AddPushDelivery : Migration

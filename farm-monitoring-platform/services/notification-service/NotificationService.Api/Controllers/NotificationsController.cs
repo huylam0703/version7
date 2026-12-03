@@ -2,29 +2,19 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using NotificationService.Api.DTOs;
-using NotificationService.Domain.Entities;
-using NotificationService.Domain.Interfaces;
+using NotificationService.Domain.Dtos;
+using MediatR;
+using NotificationService.Application.Commands;
+using NotificationService.Application.Queries;
 
 namespace NotificationService.Api.Controllers;
 
 [ApiController]
 [Route("api/notifications")]
 [Authorize]
-public class NotificationsController : ControllerBase
+public class NotificationsController(ISender sender) : ControllerBase
 {
     private const string InboxRoles = "ADMIN,OPERATOR";
-
-    private readonly INotificationReadService _readService;
-    private readonly INotificationService _writeService;
-
-    public NotificationsController(
-        INotificationReadService readService,
-        INotificationService writeService)
-    {
-        _readService = readService;
-        _writeService = writeService;
-    }
 
     private Guid? GetCurrentUserId()
     {
@@ -64,13 +54,9 @@ public class NotificationsController : ControllerBase
         if (userId == null)
             return Unauthorized();
 
-        var notifications = await _readService.GetByUserIdAsync(
-            userId.Value, cancellationToken);
+        var notifications = (await sender.Send(new GetMyNotificationsQuery(userId.Value), cancellationToken)).Value;
 
-        return Ok(notifications.Select(notification => new NotificationResponse(
-            notification.Id, notification.UserId, notification.Title, notification.Message,
-            notification.Type, notification.IsRead, notification.CreatedAt, notification.ReadAt,
-            notification.SourceEventId)).ToArray());
+        return Ok(notifications);
     }
 
     // 3. Đếm số thông báo chưa đọc
@@ -87,8 +73,7 @@ public class NotificationsController : ControllerBase
         if (userId == null)
             return Unauthorized();
 
-        var count = await _readService.GetUnreadCountAsync(
-            userId.Value, cancellationToken);
+        var count = (await sender.Send(new GetUnreadCountQuery(userId.Value), cancellationToken)).Value;
 
         return Ok(new UnreadCountResponse(count));
     }
@@ -107,27 +92,21 @@ public class NotificationsController : ControllerBase
         if (GetCurrentUserId() == null)
             return Unauthorized();
 
-        if (dto.UserId == Guid.Empty)
+        var command = new CreateNotificationCommand(dto.UserId, dto.Title, dto.Message, dto.Type);
+        var result = await sender.Send(command, cancellationToken);
+        if (result.Error?.Details is { } details)
         {
-            ModelState.AddModelError(nameof(dto.UserId), "UserId không hợp lệ.");
+            foreach (var (field, messages) in details)
+            {
+                foreach (var message in messages)
+                    ModelState.AddModelError(field, message);
+            }
+
             return ValidationProblem(ModelState);
         }
 
-        var notification = new Notification
-        {
-            UserId = dto.UserId,
-            Title = dto.Title,
-            Message = dto.Message,
-            Type = dto.Type,
-            IsRead = false,
-            CreatedAt = DateTime.UtcNow
-        };
-
-        var id = await _writeService.CreateAsync(
-            notification, cancellationToken);
-
         return StatusCode(StatusCodes.Status201Created,
-            new NotificationCreatedResponse("Tạo thông báo thành công", id));
+            new NotificationCreatedResponse("Tạo thông báo thành công", result.Value));
     }
 
     // 5. Đánh dấu một thông báo đã đọc
@@ -146,8 +125,7 @@ public class NotificationsController : ControllerBase
         if (userId == null)
             return Unauthorized();
 
-        var updated = await _writeService.MarkAsReadAsync(
-            id, userId.Value, cancellationToken);
+        var updated = (await sender.Send(new MarkNotificationAsReadCommand(id, userId.Value), cancellationToken)).Value;
 
         if (!updated)
             return Problem(statusCode: 404, title: "Không tìm thấy thông báo.");
@@ -169,8 +147,7 @@ public class NotificationsController : ControllerBase
         if (userId == null)
             return Unauthorized();
 
-        var count = await _writeService.MarkAllAsReadAsync(
-            userId.Value, cancellationToken);
+        var count = (await sender.Send(new MarkAllNotificationsAsReadCommand(userId.Value), cancellationToken)).Value;
 
         return Ok(new NotificationsReadResponse("Đã đánh dấu tất cả đã đọc", count));
     }
@@ -191,8 +168,7 @@ public class NotificationsController : ControllerBase
         if (userId == null)
             return Unauthorized();
 
-        var deleted = await _writeService.DeleteAsync(
-            id, userId.Value, cancellationToken);
+        var deleted = (await sender.Send(new DeleteNotificationCommand(id, userId.Value), cancellationToken)).Value;
 
         if (!deleted)
             return Problem(statusCode: 404, title: "Không tìm thấy thông báo.");

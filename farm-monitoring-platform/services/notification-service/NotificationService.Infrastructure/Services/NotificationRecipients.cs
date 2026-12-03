@@ -1,12 +1,12 @@
+using Microsoft.Extensions.Configuration;
+using NotificationService.Application.Events;
 using System.Net.Http.Headers;
-using System.Net.Mail;
+using System.Net.Http.Json;
 using System.Text.Json.Serialization;
 
-namespace NotificationService.Api.Services;
+namespace NotificationService.Infrastructure.Services;
 
-public sealed record NotificationRecipient(Guid UserId, string? Email);
-
-public sealed class NotificationRecipients(IConfiguration configuration, IHttpClientFactory httpClientFactory)
+public sealed class NotificationRecipients(IConfiguration configuration, IHttpClientFactory httpClientFactory) : INotificationRecipients
 {
     public async Task<IReadOnlyList<NotificationRecipient>> GetAsync(CancellationToken cancellationToken)
     {
@@ -41,21 +41,20 @@ public sealed class NotificationRecipients(IConfiguration configuration, IHttpCl
             recipients = configuration.GetSection("Notifications:Recipients").Get<NotificationRecipient[]>() ?? [];
             if (recipients.Length == 0)
                 recipients = (configuration.GetSection("Notifications:AdminUserIds").Get<Guid[]>() ?? [])
-                    .Select(id => new NotificationRecipient(id, null)).ToArray();
+                    .Select(id => new NotificationRecipient { UserId = id }).ToArray();
         }
         else throw new InvalidOperationException("Unknown Notifications:RecipientSource");
 
-        if (recipients.Length == 0 || recipients.Any(r => r.UserId == Guid.Empty))
-            throw new InvalidOperationException("No valid notification recipients are available");
-        if (configuration.GetValue("Email:Enabled", false) &&
-            recipients.Any(r => string.IsNullOrWhiteSpace(r.Email) ||
-                !MailAddress.TryCreate(r.Email, out var address) || address.Address != r.Email))
-            throw new InvalidOperationException("Email delivery requires a valid address for every recipient");
-        if (recipients.GroupBy(r => r.UserId).Any(g => g.Select(r => r.Email).Distinct().Count() > 1))
-            throw new InvalidOperationException("Conflicting email addresses for the same recipient");
-        return recipients.DistinctBy(r => r.UserId).ToArray();
+        return recipients;
     }
 
-    private sealed record ServiceToken([property: JsonPropertyName("access_token")] string AccessToken);
-    private sealed record RecipientsResponse(NotificationRecipient[] Result);
+    private class ServiceToken
+    {
+        [JsonPropertyName("access_token")]
+        public string? AccessToken { get; init; }
+    }
+    private class RecipientsResponse
+    {
+        public NotificationRecipient[]? Result { get; init; }
+    }
 }

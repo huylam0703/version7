@@ -1,7 +1,12 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using NotificationService.Application.Events;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
 
-namespace NotificationService.Api.Services;
+namespace NotificationService.Infrastructure.Services;
 
 public sealed class NotificationEventConsumer(
     IConfiguration configuration,

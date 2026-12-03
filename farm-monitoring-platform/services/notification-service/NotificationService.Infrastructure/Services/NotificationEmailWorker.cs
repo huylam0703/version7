@@ -1,9 +1,13 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using System.Net;
 using System.Net.Mail;
 using Microsoft.EntityFrameworkCore;
 using NotificationService.Infrastructure.Data;
 
-namespace NotificationService.Api.Services;
+namespace NotificationService.Infrastructure.Services;
 
 public sealed class NotificationEmailWorker(
     IConfiguration configuration,

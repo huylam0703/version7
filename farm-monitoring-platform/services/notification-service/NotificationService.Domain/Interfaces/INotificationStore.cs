@@ -2,8 +2,16 @@ using NotificationService.Domain.Entities;
 
 namespace NotificationService.Domain.Interfaces;
 
-public interface INotificationService
+public interface INotificationStore
 {
+    Task<IReadOnlyList<Notification>> GetByUserIdAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default);
+
+    Task<int> GetUnreadCountAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default);
+
     Task<Guid> CreateAsync(
         Notification notification,
         CancellationToken cancellationToken = default);
