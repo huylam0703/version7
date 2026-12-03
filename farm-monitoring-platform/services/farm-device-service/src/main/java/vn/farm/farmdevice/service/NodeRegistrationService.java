@@ -8,7 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.farm.core.BusinessException;
 import vn.farm.farmdevice.dto.SensorDtos.RegisterNodeRequest;
 import vn.farm.farmdevice.dto.SensorDtos.RegisterNodeResponse;
-import vn.farm.farmdevice.entity.NodeStatus;
+import vn.farm.farmdevice.enums.NodeStatus;
 import vn.farm.farmdevice.entity.SensorNode;
 import vn.farm.farmdevice.repository.SensorNodeRepository;
 

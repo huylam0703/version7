@@ -12,7 +12,7 @@ import vn.farm.farmdevice.common.Paging;
 import vn.farm.farmdevice.dto.DeviceDtos.CreateGatewayRequest;
 import vn.farm.farmdevice.dto.DeviceDtos.GatewayResponse;
 import vn.farm.farmdevice.dto.DeviceDtos.UpdateGatewayRequest;
-import vn.farm.farmdevice.entity.GatewayStatus;
+import vn.farm.farmdevice.enums.GatewayStatus;
 import vn.farm.farmdevice.service.GatewayService;
 
 @RestController

@@ -5,8 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import vn.farm.farmdevice.dto.SummaryDtos.StatusCount;
-import vn.farm.farmdevice.entity.NodeStatus;
-import vn.farm.farmdevice.entity.UavStatus;
+import vn.farm.farmdevice.enums.NodeStatus;
+import vn.farm.farmdevice.enums.UavStatus;
 
 class FarmSummaryServiceTest {
     @Test

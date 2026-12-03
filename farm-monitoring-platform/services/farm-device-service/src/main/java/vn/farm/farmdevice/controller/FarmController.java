@@ -19,7 +19,7 @@ import vn.farm.contracts.farmdevice.model.FarmDto;
 import vn.farm.farmdevice.common.PageDto;
 import vn.farm.farmdevice.common.Paging;
 import vn.farm.farmdevice.dto.FarmDtos.UpdateRequest;
-import vn.farm.farmdevice.entity.FarmStatus;
+import vn.farm.farmdevice.enums.FarmStatus;
 import vn.farm.farmdevice.mapper.FarmMapper;
 import vn.farm.farmdevice.service.FarmService;
 

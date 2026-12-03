@@ -1,5 +1,7 @@
 package vn.farm.farmdevice.entity;
 
+import vn.farm.farmdevice.enums.UavStatus;
+
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.util.UUID;

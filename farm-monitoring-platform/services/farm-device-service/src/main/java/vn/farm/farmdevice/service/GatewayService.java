@@ -16,7 +16,7 @@ import vn.farm.farmdevice.dto.DeviceDtos.CreateGatewayRequest;
 import vn.farm.farmdevice.dto.DeviceDtos.GatewayResponse;
 import vn.farm.farmdevice.dto.DeviceDtos.UpdateGatewayRequest;
 import vn.farm.farmdevice.entity.Gateway;
-import vn.farm.farmdevice.entity.GatewayStatus;
+import vn.farm.farmdevice.enums.GatewayStatus;
 import vn.farm.farmdevice.mapper.Mappers;
 import vn.farm.farmdevice.repository.GatewayRepository;
 

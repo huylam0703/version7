@@ -7,7 +7,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.UUID;
-import vn.farm.farmdevice.entity.FarmStatus;
+import vn.farm.farmdevice.enums.FarmStatus;
 
 public final class ZoneDtos {
     private ZoneDtos() {}

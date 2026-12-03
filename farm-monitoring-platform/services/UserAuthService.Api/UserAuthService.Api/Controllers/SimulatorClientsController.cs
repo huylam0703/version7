@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 
 using UserAuthService.Application.Commands.Clients;
 using UserAuthService.Application.Queries.Clients;
-using UserAuthService.Domain.Entity;
+using UserAuthService.Domain.Enums;
 
 namespace UserAuthService.Api.Controllers;
 

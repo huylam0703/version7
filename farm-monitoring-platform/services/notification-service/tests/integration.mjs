@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 // Real SQL Server and RabbitMQ, with local-only Auth and SMTP test servers.
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const project = path.join(root, 'NotificationService.Api', 'NotificationService.Api.csproj');
+const migrationsProject = path.join(root, 'NotificationService.Infrastructure', 'NotificationService.Infrastructure.csproj');
 const dll = path.join(root, 'NotificationService.Api', 'bin', 'Debug', 'net10.0', 'NotificationService.Api.dll');
 const sqlContainer = process.env.NOTI_TEST_SQL_CONTAINER;
 const sqlPassword = process.env.NOTI_TEST_SQL_PASSWORD;
@@ -214,7 +215,7 @@ try {
   // Exercise upgrade from the earlier SourceEventId schema, including backfill.
   const migrationScript = path.join(temporary, 'previous.sql');
   execFileSync('dotnet', ['ef', 'migrations', 'script', '0', '20261116150000_AddSourceEventId',
-    '--no-build', '--project', project, '--output', migrationScript], {
+    '--no-build', '--project', migrationsProject, '--startup-project', project, '--output', migrationScript], {
     env: { ...process.env, ConnectionStrings__Default: 'Server=localhost;Database=unused;Integrated Security=true;TrustServerCertificate=True' },
     stdio: 'pipe',
   });

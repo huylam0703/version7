@@ -12,7 +12,7 @@ import vn.farm.farmdevice.common.Paging;
 import vn.farm.farmdevice.dto.ZoneDtos.CreateRequest;
 import vn.farm.farmdevice.dto.ZoneDtos.Response;
 import vn.farm.farmdevice.dto.ZoneDtos.UpdateRequest;
-import vn.farm.farmdevice.entity.FarmStatus;
+import vn.farm.farmdevice.enums.FarmStatus;
 import vn.farm.farmdevice.service.ZoneService;
 
 @RestController

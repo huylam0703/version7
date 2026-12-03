@@ -5,7 +5,7 @@ using Microsoft.IdentityModel.Tokens;
 
 using UserAuthService.Domain.Dtos;
 using UserAuthService.Domain.Dtos.UserDto;
-using UserAuthService.Domain.Entity;
+using UserAuthService.Domain.Enums;
 using UserAuthService.Domain.Interfaces.Services;
 using UserAuthService.Domain.Settings;
 

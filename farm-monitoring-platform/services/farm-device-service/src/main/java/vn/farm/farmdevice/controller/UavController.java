@@ -12,7 +12,7 @@ import vn.farm.farmdevice.common.Paging;
 import vn.farm.farmdevice.dto.DeviceDtos.CreateUavRequest;
 import vn.farm.farmdevice.dto.DeviceDtos.UavResponse;
 import vn.farm.farmdevice.dto.DeviceDtos.UpdateUavRequest;
-import vn.farm.farmdevice.entity.UavStatus;
+import vn.farm.farmdevice.enums.UavStatus;
 import vn.farm.farmdevice.service.UavService;
 
 @RestController

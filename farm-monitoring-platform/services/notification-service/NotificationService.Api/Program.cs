@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using NotificationService.Infrastructure;
 using NotificationService.Infrastructure.Data;
-using NotificationService.Api.Services;
+using NotificationService.Application;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -13,15 +13,12 @@ var builder = WebApplication.CreateBuilder(args);
 // ========================================
 
 // Đăng ký các service của Notification
-builder.Services.AddInfrastructureService();
+builder.Services.AddApplicationService();
+builder.Services.AddInfrastructureService(builder.Configuration);
 
 // Đăng ký Controllers và OpenAPI
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
-builder.Services.AddHostedService<NotificationEventConsumer>();
-builder.Services.AddHostedService<NotificationEmailWorker>();
-builder.Services.AddHostedService<NotificationPushWorker>();
-builder.Services.AddHttpClient();
 builder.Services.AddSwaggerGen(c =>
 {
     c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
@@ -38,24 +35,9 @@ builder.Services.AddSwaggerGen(c =>
         [new OpenApiSecuritySchemeReference("Bearer", document)] = []
     });
 });
-builder.Services.AddScoped<NotificationRecipients>();
-builder.Services.AddScoped<NotificationEventProcessor>();
 
 // ========================================
-// 2. Cấu hình SQL Server
-// ========================================
-
-var connectionString =
-    builder.Configuration.GetConnectionString("Default")
-    ?? throw new InvalidOperationException(
-        "Chưa cấu hình ConnectionStrings:Default");
-
-builder.Services.AddDbContext<NotificationDbContext>(options =>
-    options.UseSqlServer(connectionString, sql =>
-        sql.MigrationsAssembly(typeof(Program).Assembly.GetName().Name)));
-
-// ========================================
-// 3. Cấu hình JWT Authentication
+// 2. Cấu hình JWT Authentication
 // ========================================
 
 var jwt = builder.Configuration.GetSection("Jwt");
@@ -88,13 +70,13 @@ builder.Services
     });
 
 // ========================================
-// 4. Cấu hình Authorization
+// 3. Cấu hình Authorization
 // ========================================
 
 builder.Services.AddAuthorization();
 
 // ========================================
-// 5. Build ứng dụng
+// 4. Build ứng dụng
 // ========================================
 
 var app = builder.Build();
@@ -106,7 +88,7 @@ using (var scope = app.Services.CreateScope())
 }
 
 // ========================================
-// 6. OpenAPI
+// 5. OpenAPI
 // ========================================
 if (app.Environment.IsDevelopment())
 {
@@ -115,20 +97,20 @@ if (app.Environment.IsDevelopment())
 }
 
 // ========================================
-// 7. Middleware
+// 6. Middleware
 // ========================================
 
 app.UseAuthentication();
 app.UseAuthorization();
 
 // ========================================
-// 8. Map Controllers
+// 7. Map Controllers
 // ========================================
 
 app.MapControllers();
 
 // ========================================
-// 9. Health Check
+// 8. Health Check
 // ========================================
 
 app.MapGet("/health", () =>
@@ -142,7 +124,7 @@ app.MapGet("/health", () =>
 });
 
 // ========================================
-// 10. Chạy ứng dụng
+// 9. Chạy ứng dụng
 // ========================================
 
 app.Run();

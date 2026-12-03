@@ -4,7 +4,7 @@ using Farm.BuildingBlocks.Application;
 using FluentValidation;
 
 using UserAuthService.Domain.Dtos;
-using UserAuthService.Domain.Entity;
+using UserAuthService.Domain.Enums;
 using UserAuthService.Domain.Interfaces.Services;
 
 namespace UserAuthService.Application.Queries

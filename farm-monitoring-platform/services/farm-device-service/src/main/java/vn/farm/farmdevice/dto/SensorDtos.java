@@ -14,8 +14,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
-import vn.farm.farmdevice.entity.ConnectionType;
-import vn.farm.farmdevice.entity.NodeStatus;
+import vn.farm.farmdevice.enums.ConnectionType;
+import vn.farm.farmdevice.enums.NodeStatus;
 
 public final class SensorDtos {
     private SensorDtos() {}

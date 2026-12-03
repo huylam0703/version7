@@ -28,15 +28,10 @@ docker compose -f docker-compose.yml -f docker-compose.infra.yml %recovery% up -
 set "startup_result=%errorlevel%"
 
 echo.
-echo === Docker Compose ===
-powershell.exe -NoProfile -Command ^
-    "$ErrorActionPreference = 'Stop';" ^
-    "$rows = docker ps -a --filter label=com.docker.compose.project=farm-monitoring --filter label=com.docker.compose.oneoff=False --format '{{json .}}';" ^
-    "if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }" ^
-    "$containers = @($rows | ForEach-Object { ConvertFrom-Json -InputObject $_ });" ^
-    "$running = @($containers | Where-Object State -eq 'running').Count;" ^
-    "Write-Output ('Tong so container: {0} | Dang chay: {1} | Khong chay: {2}' -f $containers.Count, $running, ($containers.Count - $running));" ^
-    "($containers | Sort-Object Names | Format-Table Names, State, Status -AutoSize | Out-String -Width 200).Trim()"
+echo === Trang thai container Docker Compose ===
+docker compose -f docker-compose.yml -f docker-compose.infra.yml %recovery% ps --all
+if errorlevel 1 goto failed
+powershell.exe -NoProfile -Command "$ids = docker compose -f docker-compose.yml -f docker-compose.infra.yml %recovery% ps --all --quiet; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; Write-Output ('Tong so container: {0}' -f @($ids).Count)"
 if errorlevel 1 goto failed
 if not "%startup_result%"=="0" goto failed
 

@@ -17,7 +17,7 @@ import vn.farm.farmdevice.dto.DeviceDtos.UavResponse;
 import vn.farm.farmdevice.dto.DeviceDtos.UpdateUavRequest;
 import vn.farm.farmdevice.entity.Farm;
 import vn.farm.farmdevice.entity.Uav;
-import vn.farm.farmdevice.entity.UavStatus;
+import vn.farm.farmdevice.enums.UavStatus;
 import vn.farm.farmdevice.mapper.Mappers;
 import vn.farm.farmdevice.repository.UavRepository;
 
