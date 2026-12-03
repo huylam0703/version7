@@ -1,5 +1,7 @@
 package vn.farm.farmdevice.entity;
 
+import vn.farm.farmdevice.enums.GatewayStatus;
+
 import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.UUID;

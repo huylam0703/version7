@@ -5,7 +5,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
-import vn.farm.farmdevice.entity.NodeStatus;
+import vn.farm.farmdevice.enums.NodeStatus;
 import vn.farm.farmdevice.entity.SensorNode;
 
 public interface SensorNodeRepository extends JpaRepository<SensorNode, UUID>, JpaSpecificationExecutor<SensorNode> {

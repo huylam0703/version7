@@ -5,7 +5,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import vn.farm.core.BusinessException;
-import vn.farm.farmdevice.entity.ConnectionType;
+import vn.farm.farmdevice.enums.ConnectionType;
 
 /** Kiểm tra endpoint kết nối của node: scheme phải khớp connectionType, có host, port hợp lệ, không nhúng tài khoản. */
 public final class ConnectionRules {

@@ -22,8 +22,8 @@ import vn.farm.core.BusinessException;
 import vn.farm.farmdevice.common.Access;
 import vn.farm.farmdevice.config.WebErrorHandler;
 import vn.farm.farmdevice.dto.SensorDtos.NodeConnectionResponse;
-import vn.farm.farmdevice.entity.ConnectionType;
-import vn.farm.farmdevice.entity.NodeStatus;
+import vn.farm.farmdevice.enums.ConnectionType;
+import vn.farm.farmdevice.enums.NodeStatus;
 import vn.farm.farmdevice.service.NodeRegistrationService;
 import vn.farm.farmdevice.service.SensorNodeService;
 

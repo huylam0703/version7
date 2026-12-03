@@ -3,9 +3,9 @@ package vn.farm.farmdevice.dto;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
 import java.util.UUID;
-import vn.farm.farmdevice.entity.GatewayStatus;
-import vn.farm.farmdevice.entity.NodeStatus;
-import vn.farm.farmdevice.entity.UavStatus;
+import vn.farm.farmdevice.enums.GatewayStatus;
+import vn.farm.farmdevice.enums.NodeStatus;
+import vn.farm.farmdevice.enums.UavStatus;
 
 /** DTO cho /internal/v1 (chỉ service-to-service, có role SERVICE). */
 public final class InternalDtos {

@@ -9,9 +9,9 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vn.farm.farmdevice.entity.Gateway;
-import vn.farm.farmdevice.entity.GatewayStatus;
+import vn.farm.farmdevice.enums.GatewayStatus;
 import vn.farm.farmdevice.entity.Uav;
-import vn.farm.farmdevice.entity.UavStatus;
+import vn.farm.farmdevice.enums.UavStatus;
 import vn.farm.farmdevice.repository.GatewayRepository;
 import vn.farm.farmdevice.repository.UavRepository;
 

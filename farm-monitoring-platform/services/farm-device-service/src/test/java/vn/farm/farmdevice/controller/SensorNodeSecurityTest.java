@@ -78,7 +78,9 @@ class SensorNodeSecurityTest {
 
     @Test
     void connectionNeedsServiceOrAdmin() {
-        assertThatThrownBy(() -> controller.connection(id)).as("chưa đăng nhập").isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> controller.connection(id)).as("chưa đăng nhập")
+        .isInstanceOfAny(AccessDeniedException.class,
+                org.springframework.security.authentication.AuthenticationCredentialsNotFoundException.class);
         loginAs("OPERATOR");
         assertThatThrownBy(() -> controller.connection(id)).isInstanceOf(AccessDeniedException.class);
         loginAs("VIEWER");

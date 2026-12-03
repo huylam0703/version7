@@ -1,5 +1,9 @@
 package vn.farm.farmdevice.entity;
 
+import vn.farm.farmdevice.enums.ConnectionType;
+
+import vn.farm.farmdevice.enums.NodeStatus;
+
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.Instant;

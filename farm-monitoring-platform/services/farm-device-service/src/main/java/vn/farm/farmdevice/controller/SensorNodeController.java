@@ -17,7 +17,7 @@ import vn.farm.farmdevice.dto.SensorDtos.NodeResponse;
 import vn.farm.farmdevice.dto.SensorDtos.RotateCredentialRequest;
 import vn.farm.farmdevice.dto.SensorDtos.RotateCredentialResponse;
 import vn.farm.farmdevice.dto.SensorDtos.UpdateNodeRequest;
-import vn.farm.farmdevice.entity.NodeStatus;
+import vn.farm.farmdevice.enums.NodeStatus;
 import vn.farm.farmdevice.service.NodeRegistrationService;
 import vn.farm.farmdevice.service.SensorNodeService;
 import vn.farm.farmdevice.dto.SensorDtos.RegisterNodeRequest;

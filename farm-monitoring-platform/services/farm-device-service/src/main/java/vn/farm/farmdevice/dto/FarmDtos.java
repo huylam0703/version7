@@ -5,7 +5,7 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
-import vn.farm.farmdevice.entity.FarmStatus;
+import vn.farm.farmdevice.enums.FarmStatus;
 
 public final class FarmDtos {
     private FarmDtos() {}

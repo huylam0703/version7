@@ -9,8 +9,8 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.UUID;
-import vn.farm.farmdevice.entity.GatewayStatus;
-import vn.farm.farmdevice.entity.UavStatus;
+import vn.farm.farmdevice.enums.GatewayStatus;
+import vn.farm.farmdevice.enums.UavStatus;
 
 public final class DeviceDtos {
     private DeviceDtos() {}

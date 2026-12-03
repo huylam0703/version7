@@ -1,3 +1,3 @@
-package vn.farm.farmdevice.entity;
+package vn.farm.farmdevice.enums;
 
 public enum FarmStatus { ACTIVE, INACTIVE }

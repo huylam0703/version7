@@ -12,10 +12,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.farm.farmdevice.dto.SummaryDtos.FarmSummaryResponse;
 import vn.farm.farmdevice.dto.SummaryDtos.StatusCount;
-import vn.farm.farmdevice.entity.FarmStatus;
-import vn.farm.farmdevice.entity.GatewayStatus;
-import vn.farm.farmdevice.entity.NodeStatus;
-import vn.farm.farmdevice.entity.UavStatus;
+import vn.farm.farmdevice.enums.FarmStatus;
+import vn.farm.farmdevice.enums.GatewayStatus;
+import vn.farm.farmdevice.enums.NodeStatus;
+import vn.farm.farmdevice.enums.UavStatus;
 
 /**
  * Thống kê trực tiếp bằng GROUP BY trong database (COUNT), không đọc danh sách phân trang.

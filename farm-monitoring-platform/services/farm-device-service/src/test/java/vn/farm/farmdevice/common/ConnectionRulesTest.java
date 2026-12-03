@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import vn.farm.core.BusinessException;
-import vn.farm.farmdevice.entity.ConnectionType;
+import vn.farm.farmdevice.enums.ConnectionType;
 
 class ConnectionRulesTest {
 
