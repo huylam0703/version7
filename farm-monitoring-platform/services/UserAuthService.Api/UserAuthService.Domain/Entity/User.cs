@@ -2,6 +2,8 @@
 using System.Collections.Generic;
 using System.Text;
 
+using UserAuthService.Domain.Enums;
+
 namespace UserAuthService.Domain.Entity;
 
 public class User
