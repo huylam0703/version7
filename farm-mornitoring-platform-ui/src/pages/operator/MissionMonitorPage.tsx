@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { formatDate, parseInstant } from '../../helpers'
 import { Link, useParams } from 'react-router-dom'
 import { getErrorMessage, missionApi } from '../../api'
 import { telemetryApi } from '../../api/operator/telemetryApi'
@@ -173,7 +174,7 @@ export function MissionMonitorPage() {
       try {
         const snapshot = await telemetryApi.get(id, controller.signal)
         if (disposed) return
-        setTelemetry(current => current && new Date(current.timestamp).getTime() > new Date(snapshot.timestamp).getTime() ? current : snapshot)
+        setTelemetry(current => current && parseInstant(current.timestamp) > parseInstant(snapshot.timestamp) ? current : snapshot)
         setTelemetryError('')
         delayMs = 3000
       } catch (cause) {
@@ -262,7 +263,7 @@ export function MissionMonitorPage() {
   return (
     <div>
       <PageHeader title={mission?.name || 'Theo dõi nhiệm vụ'} description="Dữ liệu từ UAV sẽ xuất hiện khi hệ thống nhận được." />
-      {id && <Link className="mb-4 inline-block text-brand" to={`/alerts?missionId=${encodeURIComponent(id)}`}>Xem cảnh báo của Mission (tự cập nhật)</Link>}
+      {id && <Link className="mb-4 inline-flex items-center rounded-lg border border-brand px-3 py-1.5 text-xs font-medium text-brand hover:bg-brand-soft" to={`/alerts?missionId=${encodeURIComponent(id)}`}>Xem cảnh báo</Link>}
       <ErrorBox message={error ? `${error}${resources.detail === 'error' && mission ? ' Đang hiển thị dữ liệu tải thành công gần nhất.' : ''}` : ''} />
       {resources.detail === 'loading' && <p className="text-sm text-muted">Đang tải thông tin nhiệm vụ…</p>}
       <ErrorBox message={resources.progressError ? `Tiến độ: ${resources.progressError}${progress ? ' Đang hiển thị dữ liệu tải thành công gần nhất.' : ''}` : ''} />
@@ -309,7 +310,7 @@ export function MissionMonitorPage() {
         <Card className="space-y-3">
           {telemetryError && <p className="text-sm text-red-600">Telemetry: {telemetryError}</p>}
           <p className="font-medium">Thao tác với nhiệm vụ</p>
-
+          <div className="flex flex-wrap items-center gap-3">
           {mission?.status === 'draft' && (
             <Button
               onClick={() => setPendingAction('plan')}
@@ -338,6 +339,7 @@ export function MissionMonitorPage() {
             </Button>
           )}
 
+          </div>
           {mission?.status !== 'draft' && mission?.status !== 'planned' &&
             mission?.status !== 'running' && mission?.status !== 'inProgress' && (
               <p className="text-sm text-gray-500">
@@ -384,7 +386,7 @@ export function MissionMonitorPage() {
                       </td>
                       <td className="px-3 py-2">
                         {log.createdAt
-                          ? new Date(log.createdAt).toLocaleString('vi-VN')
+                          ? formatDate(log.createdAt)
                           : '—'}
                       </td>
                     </tr>

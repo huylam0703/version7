@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import L from 'leaflet'
 import markerIcon from 'leaflet/dist/images/marker-icon.png'
 import markerShadow from 'leaflet/dist/images/marker-shadow.png'
 import 'leaflet-draw'
 import 'leaflet-draw/dist/leaflet.draw.css'
-import { LayersControl, MapContainer, Marker, Polygon, Polyline, Popup, TileLayer, ZoomControl, useMap, useMapEvents } from 'react-leaflet'
+import { LayersControl, MapContainer, Marker, Polygon, Polyline, Popup, Tooltip, TileLayer, ZoomControl, useMap, useMapEvents } from 'react-leaflet'
 import { satelliteTiles } from '../utils/mapTiles'
 import type { Polygon as GeoPolygon } from 'geojson'
 import { defaultFarmMapCenter, leafletRings, readBoundary, type Coordinates } from '../utils/farmZoneGeometry'
@@ -55,8 +55,8 @@ const farmStyle = { color: '#f59e0b', fillOpacity: 0.08, weight: 3 }
 const zoneStyle = { color: '#38bdf8', fillOpacity: 0.16, weight: 2 }
 const draftStyle = { color: '#34d399', fillOpacity: 0.25, weight: 3 }
 
-type NamedBoundary = { id: string; name: string; polygon: GeoPolygon }
-type MapPoint = { id: string; lat: number; lng: number; popup?: string; kind?: 'node' | 'free' | 'home' | 'return'; draggable?: boolean }
+type NamedBoundary = { id: string; name: string; polygon: GeoPolygon; popup?: ReactNode }
+type MapPoint = { id: string; lat: number; lng: number; popup?: ReactNode; label?: string; kind?: 'node' | 'free' | 'home' | 'return'; draggable?: boolean }
 
 function MapClickPicker({ enabled, onPick }: { enabled?: boolean; onPick?: (point: Coordinates) => void }) {
   useMapEvents({
@@ -303,13 +303,13 @@ export function FarmZoneMap({
           {zones.map(zone => (
             <Polygon key={zone.id} positions={leafletRings(zone.polygon)} pathOptions={selectedZoneId === zone.id ? { ...zoneStyle, color: '#7c3aed', fillColor: '#8b5cf6', fillOpacity: 0.28, weight: 4 } : zoneStyle} interactive={!editor}
               eventHandlers={!editor && (picking || mapClickEnabled) ? { click: handleBoundaryClick } : undefined}>
-              {!editor && !picking && !mapClickEnabled && <Popup>{zone.name}</Popup>}
+              {!editor && !picking && !mapClickEnabled && <Popup>{zone.popup ?? zone.name}</Popup>}
             </Polygon>
           ))}
           {points.map(point => {
             const color = point.kind === 'home' ? '#7c3aed' : point.kind === 'return' ? '#dc2626' : point.kind === 'free' ? '#2563eb' : '#c45c26'
             return <Marker key={point.id} position={[point.lat, point.lng]}
-              icon={waypointOrder[point.id] ? waypointPin(waypointOrder[point.id], color) : pin}
+              icon={waypointOrder[point.id] ? waypointPin(waypointOrder[point.id], color) : point.kind === 'node' ? nodeLocationPin : pin}
               interactive={!editor} draggable={point.draggable}
               eventHandlers={{
                 ...(onPointClick && !editor ? { click: () => onPointClick(point.id) } : {}),
@@ -320,6 +320,7 @@ export function FarmZoneMap({
                 } } : {}),
               }}>
               {point.popup && !editor && <Popup>{point.popup}</Popup>}
+              {point.label && !editor && <Tooltip permanent direction="top" offset={[0, -12]}>{point.label}</Tooltip>}
             </Marker>
           })}
           {Object.keys(waypointOrder).filter(id => points.some(point => point.id === id)).length > 1 && (

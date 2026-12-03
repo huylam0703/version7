@@ -13,19 +13,7 @@ import {
   Textarea,
 } from '../../components/Ui'
 
-// Chuyển ISO date sang định dạng datetime-local
-function toLocalDateTime(value?: string) {
-  if (!value) return ''
-
-  const date = new Date(value)
-
-  if (Number.isNaN(date.getTime())) return ''
-
-  const offset = date.getTimezoneOffset()
-  const localDate = new Date(date.getTime() - offset * 60000)
-
-  return localDate.toISOString().slice(0, 16)
-}
+import { parseVietnamDateTime, toVietnamDateTimeInput, toUtcISOString } from '../../helpers'
 
 export function MissionEditPage() {
   const { id } = useParams()
@@ -53,7 +41,7 @@ export function MissionEditPage() {
         setMission(data)
         setName(data.name)
         setNotes(data.notes || '')
-        setPlannedAt(toLocalDateTime(data.scheduledAt))
+        setPlannedAt(toVietnamDateTimeInput(data.scheduledAt))
       } catch (e) {
         if (!disposed) setError(getErrorMessage(e))
       } finally {
@@ -72,8 +60,7 @@ export function MissionEditPage() {
       (mission.status !== 'draft' && mission.status !== 'planned')) return
 
     if (!name.trim()) return setError('Vui lòng nhập tên nhiệm vụ.')
-    if (!plannedAt || !Number.isFinite(new Date(plannedAt).getTime()) ||
-      new Date(plannedAt).getTime() <= Date.now()) {
+    if (!Number.isFinite(parseVietnamDateTime(plannedAt)) || parseVietnamDateTime(plannedAt) <= Date.now()) {
       return setError('Thời gian dự kiến phải ở tương lai.')
     }
 
@@ -85,7 +72,7 @@ export function MissionEditPage() {
         name,
         notes,
         scheduledAt: plannedAt
-          ? new Date(plannedAt).toISOString()
+          ? toUtcISOString(plannedAt)
           : undefined,
       })
 
@@ -154,7 +141,7 @@ export function MissionEditPage() {
           />
 
           <Input
-            label="Thời gian dự kiến"
+            label="Thời gian dự kiến — giờ Việt Nam (UTC+7)"
             type="datetime-local"
             value={plannedAt}
             onChange={(e) => setPlannedAt(e.target.value)}

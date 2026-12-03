@@ -1,4 +1,5 @@
 import axiosClient from '../axiosClient'
+import { parseInstant, toUtcISOString } from '../../helpers'
 import { farmApi } from '../farm-device/farmApi'
 import { gatewayApi } from '../farm-device/gatewayApi'
 import { uavApi } from '../farm-device/uavApi'
@@ -197,7 +198,7 @@ export const missionApi = {
       gatewayId: body.gatewayId!,
       name: body.name!,
       plannedAt: body.scheduledAt
-        ? new Date(body.scheduledAt).toISOString()
+        ? toUtcISOString(body.scheduledAt)
         : undefined,
       nodeIds: body.sensorNodeIds || [],
       waypoints: (body.waypoints || []).map((wp, index) => ({
@@ -233,7 +234,7 @@ export const missionApi = {
     const requestBody: UpdateMissionRequest = {
       name: body.name.trim(),
       notes: body.notes,
-      plannedAt: new Date(body.scheduledAt).toISOString(),
+      plannedAt: toUtcISOString(body.scheduledAt),
     }
 
     const response = await axiosClient.put<
@@ -286,7 +287,7 @@ export const missionApi = {
 
     if (!Array.isArray(response.data.result)) throw new Error('Invalid mission history response')
     return [...new Map(response.data.result.map(log => [log.logId, log])).values()]
-      .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
+      .sort((a, b) => parseInstant(a.createdAt) - parseInstant(b.createdAt))
   },
 
   progress: async (id: string, signal?: AbortSignal) => {

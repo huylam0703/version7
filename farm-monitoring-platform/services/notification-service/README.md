@@ -47,7 +47,7 @@ thử lại lỗi tạm thời và xóa đăng ký khi FCM trả về `Unregiste
 1. Trong môi trường Docker Compose, đặt `NOTIFICATION_ADMIN_ID` thành UUID tài khoản admin. Để thử cả email, đặt `NOTIFICATION_ADMIN_EMAIL`, `NOTIFICATION_EMAIL_ENABLED=true`, `NOTIFICATION_SMTP_HOST` và `NOTIFICATION_SMTP_FROM`. Cấu hình thêm `NOTIFICATION_SMTP_PORT`, `NOTIFICATION_SMTP_SSL`, `NOTIFICATION_SMTP_USERNAME` và `NOTIFICATION_SMTP_PASSWORD` theo máy chủ SMTP. Giữ thông tin đăng nhập ở biến môi trường hoặc file env cục bộ.
 2. Chạy stack với cả `docker-compose.yml` và `docker-compose.infra.yml`. Hai service gửi sự kiện lưu công việc vào database rồi thử lại nếu broker chưa xác nhận.
 3. Đăng nhập admin và lưu ngưỡng ở trang Thresholds. Có thể cấu hình toàn hệ thống hoặc cho một nông trại. Ngưỡng nông trại ưu tiên hơn ngưỡng toàn hệ thống. Số đo thiếu farm ID áp dụng ngưỡng toàn hệ thống.
-4. Dùng [file HTTP](NotificationService.Api/NotificationService.Api.http) qua Gateway để gửi một số đo vật lý hợp lệ với UUID thiết bị. Thử lần lượt giá trị trong ngưỡng, bằng ngưỡng, vượt trên và dưới ngưỡng với thời điểm đo mới cho từng ca. Kiểm tra trang Alerts, trang Notifications và hộp thư admin. Dữ liệu ADC thô và số đo không hợp lệ không được dùng để so ngưỡng.
+4. Dùng [file HTTP](NotificationService.Api/NotificationService.Api.http) qua Gateway để gửi một số đo vật lý hợp lệ với UUID thiết bị. Thử lần lượt giá trị trong ngưỡng, bằng ngưỡng, vượt trên và dưới ngưỡng với thời điểm đo mới cho từng ca. Kiểm tra trang Alerts, trang Notifications và hộp thư admin. ADC thô chỉ so với ngưỡng ADC_COUNT riêng; số đo không hợp lệ không được dùng để so ngưỡng.
 5. Chuyển một nhiệm vụ thử sang `FAILED` hoặc `PARTIAL`, rồi kiểm tra cùng tài khoản admin nhận thông báo web và email.
 
 Các endpoint yêu cầu JWT của User Auth. Các thao tác trong hộp thông báo cá nhân
@@ -132,9 +132,10 @@ Chế độ mặc định dùng danh sách admin do người vận hành cấu h
 }
 ```
 
-Danh sách `Notifications:AdminUserIds` cũ vẫn hoạt động khi `Recipients` rỗng và
-email chưa bật. Khi bật email, mọi người nhận phải có email hợp lệ. Không có người
-nhận hợp lệ sẽ gây thử lại rồi vào DLQ, tránh ACK một sự kiện chưa được giao.
+Danh sách `Notifications:AdminUserIds` cũ vẫn hoạt động khi `Recipients` rỗng.
+ID rỗng hoặc danh sách cấu hình trống gây thử lại rồi vào DLQ. Người nhận có email
+sai định dạng vẫn nhận thông báo web nhưng không tạo công việc email, không chặn
+những người nhận khác.
 
 ### UserAuth
 
@@ -143,22 +144,76 @@ nhận hợp lệ sẽ gây thử lại rồi vào DLQ, tránh ACK một sự ki
 Noti dùng `POST /connect/token` với `grant_type=client_credentials`, sau đó gửi
 Bearer service token tới `UserAuth:RecipientsPath`.
 
-Endpoint dự kiến mặc định là `GET /internal/v1/users/notification-recipients`.
-**Endpoint này chưa có trong User Auth của repository.** Chủ service Auth cần cung
-cấp endpoint cho service token, chỉ trả admin đang hoạt động, theo dạng sau.
+Endpoint `GET /internal/v1/users/notification-recipients` đã được triển khai trong
+User Auth, chỉ nhận token role SERVICE có `client_id=notification-service`.
+Chỉ trả ADMIN/OPERATOR đang ACTIVE, không trả mật khẩu hoặc thông tin xác thực.
 
 ```json
 {
   "result": [
-    { "userId": "<UUID của admin>", "email": "admin@example.com" }
+    { "userId": "<UUID của admin>", "email": "admin@example.com", "role": "ADMIN" }
   ]
 }
 ```
 
 Có thể đổi `UserAuth:RecipientsPath` nếu nhóm thống nhất đường dẫn khác. Chế độ
 UserAuth không tự chuyển sang danh sách cấu hình khi Auth lỗi.
-Hợp đồng sự kiện hiện dự kiến gửi cho các admin toàn hệ thống. Phân quyền theo
-nông trại cần thống nhất riêng với Auth và các service nguồn.
+ADMIN nhận cảnh báo toàn hệ thống. OPERATOR chỉ nhận khi được ADMIN phân công
+trong `FarmNotificationRecipients` cho đúng `farmId` của sự kiện. Đây là phạm vi
+nhận thông báo do ADMIN quản lý, không cấp quyền truy cập tài nguyên ở dịch vụ khác.
+Sự kiện cũ không có `farmId` chỉ gửi ADMIN; không suy đoán trang trại từ thiết bị.
+Auth lỗi không tự fallback để tránh gửi sai người. `Configuration` là chế độ dự
+phòng tường minh dành cho người vận hành.
+
+### Sử dụng trên giao diện
+
+1. Đặt `NOTIFICATION_RECIPIENT_SOURCE=UserAuth` và một secret ngẫu nhiên mạnh ở
+   `NOTIFICATION_AUTH_CLIENT_SECRET` trong cấu hình triển khai. Compose dùng cùng
+   secret cho Auth và Notification; không commit secret.
+2. Email nhận thư lấy từ tài khoản người dùng, không phải `NOTIFICATION_SMTP_FROM`.
+   ADMIN cần dùng địa chỉ email thật của mình; địa chỉ ví dụ như `admin@farm.vn`
+   không tự chuyển đến Gmail cấu hình dự phòng.
+3. ADMIN vào **Ngưỡng cảnh báo → Người nhận cảnh báo theo trang trại** để phân công.
+4. Người dùng vào **Thông báo** để bật/tắt email, xem kết quả gửi hoặc gửi lại thư lỗi.
+   Tắt email không tắt hộp thư web. Thư đang chờ được giữ lại khi tắt và tiếp tục
+   khi bật lại; thư đã được SMTP nhận không thể thu hồi.
+
+| API dưới `/api/notifications` | Quyền | Chức năng |
+|---|---|---|
+| GET/PUT `/email-preference` | ADMIN/OPERATOR | Đọc/đổi `{ "enabled": true }` của chính mình |
+| GET `/email-deliveries` | ADMIN/OPERATOR | 100 kết quả gửi gần nhất của chính mình |
+| POST `/email-deliveries/{id}/retry` | Chủ thư | Thử lại thư FAILED, không gửi lại thư đã nhận |
+| GET `/farms/{farmId}/recipients` | ADMIN | Danh sách UUID được phân công |
+| PUT/DELETE `/farms/{farmId}/recipients/{userId}` | ADMIN | Thêm/gỡ người nhận |
+
+### Gửi riêng cho từng bản đo vượt ngưỡng
+
+`ALERT_NOTIFY_EACH_READING=true` là chế độ triển khai mặc định. Mỗi bản đo mới
+vượt ngưỡng tạo một cảnh báo, một sự kiện và một email riêng cho từng người nhận,
+kể cả trong cùng nhiệm vụ, cùng loại cảm biến hoặc khi cảnh báo trước còn NEW.
+Nhiệm vụ tiếp theo không bị cảnh báo của nhiệm vụ cũ chặn. Nội dung kèm UUID
+nhiệm vụ (nếu có) và UUID bản đo để đối chiếu. Cùng bản đo được đồng bộ lại vẫn
+chỉ gửi một lần. Chỉ gửi khi có bản đo mới, không liên tục lặp lại thư cho một
+bản đo đã có. Cấu hình 30 phút không áp dụng trong chế độ này.
+
+Đặt `ALERT_NOTIFY_EACH_READING=false` nếu muốn quay lại chế độ gộp và nhắc lại
+được mô tả bên dưới. Thay đổi cấu hình cần tạo lại container Alert; không phát lại
+các bản đo đã bị gộp trước khi đổi chế độ.
+
+Alert kèm `farmId` trong sự kiện `alert.created`. Số đo bằng biên không cảnh báo.
+Chỉ bản đo hợp lệ mới tham gia so ngưỡng. ADC thô dùng ngưỡng riêng
+`SOIL_MOISTURE_ADC`/`WATER_LEVEL_ADC` theo ADC_COUNT, không dùng ngưỡng %/cm.
+Chọn các loại “ADC thô” trên trang Ngưỡng cảnh báo và đặt giới hạn dựa trên
+hiệu chuẩn thiết bị (12 bit: 0–4095). Không tự suy ra %/cm từ ADC khi chưa hiệu chuẩn.
+Simulator lấy farmId từ nhiệm vụ trước khi lưu/đồng bộ; ngưỡng theo trang trại
+và phân công người nhận được áp dụng cho mọi loại cảm biến. Dữ liệu cũ thiếu
+farmId không bị tự sửa hoặc phát lại.
+Trong chế độ gộp, với một cảnh báo đang NEW hoặc
+ACKNOWLEDGED, số đo cùng mức bị gộp; tăng mức độ sẽ gửi ngay. Nhắc lại khi nhận
+bản đo vượt ngưỡng mới sau `ALERT_REMINDER_SECONDS` (mặc định 1800 giây, tối thiểu
+60 giây; đặt 0 để tắt). Không phải lịch gửi tự động khi không có bản đo mới.
+Nhắc lại dùng cùng alert ID nhưng event ID mới; phát lại cùng event ID không tạo
+công việc email mới. Cảnh báo được đóng qua thao tác Resolve hiện có.
 
 ## Email
 
@@ -229,12 +284,39 @@ node tests/integration.mjs
 Test bao gồm service token, nhiều người nhận, hai consumer/worker, nhận lại sự kiện
 sau khi xóa thông báo, dữ liệu sai, Auth lỗi rồi phục hồi, hết số lần thử, SMTP lỗi,
 khởi động lại worker, hai chế độ nguồn Mission và kết nối lại RabbitMQ.
-Test Auth giả lập xác nhận client của noti theo hợp đồng ở trên; tích hợp với API
-Auth thật cần được kiểm tra khi nhóm Auth cung cấp endpoint.
+Test bổ sung kiểm tra phân công trang trại, tắt email, quyền xem lịch sử gửi,
+email sai định dạng không chặn người khác và thử lại thư lỗi chỉ bởi chủ thư.
+Test Auth giả lập xác nhận client của noti theo hợp đồng ở trên. Khi triển khai,
+kiểm tra token SERVICE có `client_id=notification-service`, API người nhận trả
+200 cho client này và 403 cho client khác.
+
+Nếu không có .NET SDK trên máy, có thể dùng image đã build qua
+`NOTI_TEST_DOCKER_IMAGE=farm-monitoring-notification-service:latest`. Khi đó đặt
+`NOTI_TEST_SQL_ADDRESS=host.docker.internal,14330` theo port SQL của máy và
+`NOTI_TEST_PREVIOUS_MIGRATION_SCRIPT` thành đường dẫn file SQL sinh bởi
+`dotnet ef migrations script 0 20261116150000_AddSourceEventId`. Auth/SMTP giả lập
+bind địa chỉ máy để Docker Desktop truy cập qua `host.docker.internal`. Các thư
+thử nghiệm vẫn chỉ nằm trong bộ nhớ, không dùng Gmail SMTP.
+
+## Nội dung email cảnh báo
+
+Email vượt ngưỡng có cả bản văn bản và HTML: cảm biến và giá trị đo được in đậm,
+nội dung tiếng Việt, không hiển thị ngưỡng, thời gian kỹ thuật hay UUID. Tên nhiệm vụ
+được tra qua `Mission:BaseUrl` + `internal/v1/notification-missions/{id}` (chỉ client
+SERVICE `notification-service`); tên trang trại qua `FarmDevice:BaseUrl` +
+`api/v1/farms/{id}`. Cả hai dùng service token từ UserAuth.
+Lỗi tạm thời khi tra tên dùng cơ chế retry sự kiện; đối tượng đã xóa (404) dùng câu
+“Không còn thông tin ...”, không hiện UUID. Không đổi nội dung notification lưu cho web.
+
+`NOTIFICATION_PUBLIC_APP_URL` trong cấu hình deploy là URL frontend công khai, ví dụ
+`https://farm.example.com`; liên kết email tự nối `/alerts`. Thay biến này rồi cập nhật
+container notification-service. Email đã gửi hoặc đã xếp hàng trước thay đổi giữ nội dung cũ.
+Không phát lại cảnh báo cũ. Tên từ dữ liệu được HTML-encode trước khi hiển thị.
 
 ## Phần phối hợp với các service khác
 
-User Auth cung cấp endpoint admin nhận thông báo. Alert phát `alert.created` sau
+User Auth cung cấp endpoint tài khoản ACTIVE nhận thông báo. Alert phát `alert.created` kèm `farmId` sau
 khi lưu cảnh báo và bảo đảm gửi lại khi broker lỗi. Mission đã có mã phát
 `mission.status_changed`; cần kiểm thử sự kiện phát từ thao tác nghiệp vụ thật.
-Các task này thuộc service nguồn. Các thay đổi trong lượt triển khai này nằm ở noti.
+Thay đổi luồng này có ở Auth, Alert, Notification và giao diện; cần triển khai
+đồng bộ các service. Không tự phát lại DLQ hoặc tạo email cho sự kiện lịch sử.

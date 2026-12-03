@@ -59,7 +59,8 @@ public sealed class NotificationEmailWorker(
 
         var pending = database.NotificationEmails.Where(e => e.SentAt == null && e.FailedAt == null &&
             e.Attempts < maxAttempts && e.NextAttemptAt <= now &&
-            (e.LeaseUntil == null || e.LeaseUntil <= now));
+            (e.LeaseUntil == null || e.LeaseUntil <= now) &&
+            !database.EmailPreferences.Any(p => p.UserId == e.UserId && !p.Enabled));
         var id = await pending.OrderBy(e => e.NextAttemptAt).Select(e => (Guid?)e.Id)
             .FirstOrDefaultAsync(cancellationToken);
         if (id is null) return false;
@@ -91,9 +92,12 @@ public sealed class NotificationEmailWorker(
                 SubjectEncoding = System.Text.Encoding.UTF8,
                 BodyEncoding = System.Text.Encoding.UTF8
             };
+            message.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(
+                NotificationEmailComposer.RenderHtml(email.Body), System.Text.Encoding.UTF8, "text/html"));
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             timeout.CancelAfter(TimeSpan.FromSeconds(30));
             await smtp.SendMailAsync(message, timeout.Token);
+            logger.LogInformation("Notification email {EmailId} accepted by SMTP on attempt {Attempt}", email.Id, email.Attempts);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -101,7 +105,13 @@ public sealed class NotificationEmailWorker(
         }
         catch (Exception exception)
         {
-            error = exception.GetType().Name;
+            error = exception switch
+            {
+                SmtpFailedRecipientException recipient => $"RecipientRejected:{recipient.StatusCode}",
+                SmtpException smtp => $"Smtp:{smtp.StatusCode}",
+                OperationCanceledException => "SmtpTimeout",
+                _ => exception.GetType().Name
+            };
             logger.LogWarning("Notification email {EmailId} failed on attempt {Attempt} with {Error}",
                 email.Id, email.Attempts, error);
         }

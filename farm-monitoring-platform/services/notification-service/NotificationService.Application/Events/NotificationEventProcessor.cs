@@ -18,21 +18,15 @@ public sealed class NotificationEventProcessor(
             await events.ContainsAsync(notificationEvent.EventId, cancellationToken))
             return;
 
-        var targets = ValidateRecipients(await recipients.GetAsync(cancellationToken));
+        var targets = ValidateRecipients(await recipients.GetAsync(notificationEvent.FarmId, cancellationToken));
         await events.SaveAsync(notificationEvent, targets, options.EmailEnabled, options.PushEnabled, cancellationToken);
     }
 
     private IReadOnlyList<NotificationRecipient> ValidateRecipients(IReadOnlyList<NotificationRecipient> recipients)
     {
-        if (recipients.Count == 0 || recipients.Any(r => r.UserId == Guid.Empty))
-            throw new InvalidOperationException("No valid notification recipients are available");
-        if (options.EmailEnabled &&
-            recipients.Any(r => string.IsNullOrWhiteSpace(r.Email) ||
-                !MailAddress.TryCreate(r.Email, out var address) || address.Address != r.Email))
-            throw new InvalidOperationException("Email delivery requires a valid address for every recipient");
         if (recipients.GroupBy(r => r.UserId).Any(g => g.Select(r => r.Email).Distinct().Count() > 1))
             throw new InvalidOperationException("Conflicting email addresses for the same recipient");
-        return recipients.DistinctBy(r => r.UserId).ToArray();
+        return recipients.Where(r => r.UserId != Guid.Empty).DistinctBy(r => r.UserId).ToArray();
     }
 
     private NotificationEvent? Parse(ReadOnlyMemory<byte> body)
@@ -73,7 +67,8 @@ public sealed class NotificationEventProcessor(
                 var title = legacySensorCode is null
                     ? $"Alert {severity}: {type}"
                     : $"Alert {severity}: {type} ({legacySensorCode})";
-                return new NotificationEvent(eventId, eventType, "ALERT", title, message);
+                return new NotificationEvent(eventId, eventType, "ALERT", title, message)
+                { FarmId = OptionalId(payload, "farmId"), MissionId = OptionalId(payload, "missionId") };
             }
 
             if (eventType == "mission.status_changed")
@@ -88,7 +83,7 @@ public sealed class NotificationEventProcessor(
                     throw new InvalidNotificationEventException("Unknown mission status");
                 if (missionSource == "Alert" || status is not ("FAILED" or "PARTIAL")) return null;
                 return new NotificationEvent(eventId, eventType, "MISSION", $"Mission {status}",
-                    $"Mission {missionId} changed to {status}.");
+                    $"Mission {missionId} changed to {status}.") { FarmId = RequiredId(payload, "farmId"), MissionId = missionId };
             }
 
             throw new InvalidNotificationEventException("Unsupported event type");
@@ -97,6 +92,12 @@ public sealed class NotificationEventProcessor(
         {
             throw new InvalidNotificationEventException("Malformed event payload", exception);
         }
+    }
+
+    private static Guid? OptionalId(JsonElement element, string property)
+    {
+        if (!element.TryGetProperty(property, out var value) || value.ValueKind == JsonValueKind.Null) return null;
+        return RequiredId(element, property);
     }
 
     private static Guid RequiredId(JsonElement element, string property)

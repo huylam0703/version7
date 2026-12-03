@@ -28,7 +28,7 @@ export type AlertListParams = {
 export type Threshold = {
   id: string
   farmId: string | null
-  sensorCode: 'AIR_TEMP' | 'AIR_HUMIDITY' | 'SOIL_MOISTURE' | 'LIGHT' | 'PH' | 'WATER_LEVEL'
+  sensorCode: 'AIR_TEMP' | 'AIR_HUMIDITY' | 'SOIL_MOISTURE' | 'LIGHT' | 'PH' | 'WATER_LEVEL' | 'SOIL_MOISTURE_ADC' | 'WATER_LEVEL_ADC'
   minValue: number
   maxValue: number
   severity: AlertDto['severity']

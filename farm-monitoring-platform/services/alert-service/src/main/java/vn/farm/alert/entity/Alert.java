@@ -48,6 +48,8 @@ public class Alert {
     private UUID readingId;
 
     private Instant createdAt;
+    private Instant lastNotifiedAt;
+    private Instant lastMeasuredAt;
 
     private Boolean notificationPending;
 

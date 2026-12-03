@@ -87,6 +87,8 @@ services:
       Email__Username: "${NOTIFICATION_SMTP_FROM}"
       Email__Password: "${NOTIFICATION_SMTP_PASSWORD}"
       ASPNETCORE_ENVIRONMENT: Development
+      CoreAppSetting__ServiceClients__5__ClientId: notification-service
+      CoreAppSetting__ServiceClients__5__Secret: ${NOTIFICATION_AUTH_CLIENT_SECRET:-}
       CoreAppSetting__ConnectionStringSetting__UserAuthService: "Server=sqlserver;Database=user_auth_db;User Id=sa;Password=${MSSQL_SA_PASSWORD};MultipleActiveResultSets=true;TrustServerCertificate=True"
     volumes: ["../keys:/app/keys:ro"]
     ports: ["8081:8080"]
@@ -115,6 +117,13 @@ services:
       RabbitMq__Password: ${RABBITMQ_PASSWORD}
       Notifications__Recipients__0__UserId: ${NOTIFICATION_ADMIN_ID:-00000000-0000-0000-0000-000000000000}
       Notifications__Recipients__0__Email: ${NOTIFICATION_ADMIN_EMAIL:-}
+      Notifications__RecipientSource: ${NOTIFICATION_RECIPIENT_SOURCE:-Configuration}
+      Notifications__PublicAppUrl: ${NOTIFICATION_PUBLIC_APP_URL:-http://localhost:5173}
+      Mission__BaseUrl: http://mission-service:8080/api/v1/mission/
+      FarmDevice__BaseUrl: http://farm-device-service:8080/
+      UserAuth__BaseUrl: http://user-auth-service:8080/
+      UserAuth__ClientId: notification-service
+      UserAuth__ClientSecret: ${NOTIFICATION_AUTH_CLIENT_SECRET:-}
       Push__Enabled: ${NOTIFICATION_PUSH_ENABLED:-false}
       Push__ProjectId: ${VITE_FIREBASE_PROJECT_ID:-}
       Email__Enabled: ${NOTIFICATION_EMAIL_ENABLED:-false}
@@ -316,6 +325,8 @@ services:
       rabbitmq:
         condition: service_healthy
     environment:
+      FARM_ALERT_REMINDER_SECONDS: ${ALERT_REMINDER_SECONDS:-1800}
+      FARM_ALERT_NOTIFY_EACH_READING: ${ALERT_NOTIFY_EACH_READING:-true}
       AUTH_JWKS_URI: http://user-auth-service:8080/.well-known/jwks.json
       SPRING_DATASOURCE_URL: "jdbc:sqlserver://sqlserver:1433;databaseName=alert_db;encrypt=true;trustServerCertificate=true"
       SPRING_DATASOURCE_USERNAME: sa

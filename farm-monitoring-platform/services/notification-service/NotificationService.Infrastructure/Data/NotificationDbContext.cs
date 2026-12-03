@@ -17,10 +17,14 @@ public class NotificationDbContext : DbContext
     public DbSet<NotificationEmail> NotificationEmails => Set<NotificationEmail>();
     public DbSet<PushSubscription> PushSubscriptions => Set<PushSubscription>();
     public DbSet<PushDelivery> PushDeliveries => Set<PushDelivery>();
+    public DbSet<EmailPreference> EmailPreferences => Set<EmailPreference>();
+    public DbSet<FarmNotificationRecipient> FarmNotificationRecipients => Set<FarmNotificationRecipient>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<EmailPreference>().HasKey(p => p.UserId);
+        modelBuilder.Entity<FarmNotificationRecipient>().HasKey(p => new { p.FarmId, p.UserId });
 
         modelBuilder.Entity<PushSubscription>(entity =>
         {

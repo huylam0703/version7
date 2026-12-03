@@ -1,4 +1,5 @@
 import axiosClient from '../axiosClient'
+import { parseInstant } from '../../helpers'
 import type { AlertDto, AlertSummary, AlertListParams } from '../../types/alert'
 import type { AlertItem, AlertSeverity } from '../../types'
 
@@ -62,7 +63,7 @@ export const alertApi = {
     })
     if (!Array.isArray(data.result)) throw new Error('Danh sách cảnh báo không hợp lệ')
     return [...new Map(data.result.map(item => [item.id, item])).values()]
-      .sort((a, b) => Date.parse(b.createdAt ?? '') - Date.parse(a.createdAt ?? ''))
+      .sort((a, b) => parseInstant(b.createdAt) - parseInstant(a.createdAt))
       .map(toAlert)
   },
   get: async (id: string, signal?: AbortSignal) => {

@@ -10,6 +10,9 @@ import type { FarmSummary, MissionSummary } from '../../types/dashboard'
 import type { AlertSummary } from '../../types/alert'
 import { Card, Empty, ErrorBox, PageHeader, Select, StatCard, Table, alertBadge, missionBadge } from '../../components/Ui'
 import { formatDate } from '../../helpers'
+import { AlertContent } from '../../components/AlertContent'
+import { useAlertMissionNames } from '../../hooks/useAlertMissionNames'
+import { alertMissionId } from '../../utils/alertPresentation'
 
 type Load<T> = { data: T | null; loading: boolean; error: string }
 const initial = <T,>(): Load<T> => ({ data: null, loading: true, error: '' })
@@ -46,6 +49,7 @@ export function DashboardPage() {
   const [alerts, setAlerts] = useState<Load<AlertItem[]>>(initial)
   const [missions, setMissions] = useState<Load<Mission[]>>(initial)
   const [charts, setCharts] = useState<Load<ChartSeries>[]>([initial(), initial(), initial()])
+  const alertMissionNames = useAlertMissionNames(alerts.data ?? [], farmId)
 
   useEffect(() => {
     let live = true
@@ -124,7 +128,7 @@ export function DashboardPage() {
       <Card><h3 className="mb-3 font-medium">Cảnh báo gần đây</h3><ErrorBox message={alerts.error} />
         {alerts.loading ? <p className="text-sm text-muted">Đang tải…</p> : !alerts.error && !alerts.data?.length ? <Empty text="Chưa có cảnh báo." /> : null}
         {alerts.data?.length ? <Table headers={['Cảnh báo', 'Mức độ', 'Thời gian']}>{alerts.data.map((item) => <tr key={item.id}>
-          <td className="px-3 py-2">{item.message}</td><td className="px-3 py-2">{alertBadge(item.severity)}</td><td className="px-3 py-2">{formatDate(item.createdAt)}</td>
+          <td className="px-3 py-2"><AlertContent message={item.message} missionId={item.missionId} missionName={alertMissionNames[(alertMissionId(item.message, item.missionId) ?? '').toLowerCase()]} /></td><td className="px-3 py-2">{alertBadge(item.severity)}</td><td className="px-3 py-2">{formatDate(item.createdAt)}</td>
         </tr>)}</Table> : null}</Card>
       <Card><h3 className="mb-3 font-medium">Nhiệm vụ gần đây</h3><ErrorBox message={missions.error} />
         {missions.loading ? <p className="text-sm text-muted">Đang tải…</p> : !missions.error && !missions.data?.length ? <Empty text="Chưa có nhiệm vụ." /> : null}

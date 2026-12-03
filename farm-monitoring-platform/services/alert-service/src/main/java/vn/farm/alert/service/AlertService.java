@@ -9,6 +9,7 @@ import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,6 +48,12 @@ public class AlertService {
     @PersistenceContext
     private EntityManager entityManager;
 
+    @Value("${farm.alert.reminder-seconds:1800}")
+    private long reminderSeconds;
+
+    @Value("${farm.alert.notify-each-reading:true}")
+    private boolean notifyEachReading;
+
     @Transactional(isolation = Isolation.SERIALIZABLE)
     public AlertResponse createAlert(CreateAlertRequest request) {
         return createAlert(request, null, null);
@@ -68,12 +75,37 @@ public class AlertService {
             return Optional.empty();
         }
 
-        if (alertRepository.existsByNodeIdAndSensorCodeAndAlertTypeAndStatusIn(
+        // Each distinct measurement gets its own alert/outbox event, even when an
+        // earlier alert on this node is still open or belongs to another mission.
+        if (notifyEachReading) return Optional.of(createAlert(request, sensorCode, farmId));
+
+        var activeAlerts = alertRepository.findByNodeIdAndSensorCodeAndAlertTypeAndStatusIn(
                 request.getNodeId(),
                 sensorCode,
                 request.getAlertType(),
-                List.of(AlertStatus.NEW, AlertStatus.ACKNOWLEDGED))) {
+                List.of(AlertStatus.NEW, AlertStatus.ACKNOWLEDGED)).stream()
+                .filter(alert -> java.util.Objects.equals(alert.getFarmId(), farmId)).toList();
+        if (!activeAlerts.isEmpty()) {
             entityManager.persist(new ProcessedSensorAlertReading(readingId));
+            var active = activeAlerts.getFirst();
+            Instant measuredAt = request.getTriggeredAt();
+            // Delayed/replayed measurements must not escalate or remind a newer incident.
+            if (measuredAt != null && active.getLastMeasuredAt() != null
+                    && !measuredAt.isAfter(active.getLastMeasuredAt())) return Optional.empty();
+            Instant now = Instant.now();
+            Instant lastNotified = active.getLastNotifiedAt() == null ? active.getCreatedAt() : active.getLastNotifiedAt();
+            boolean escalation = request.getSeverity().ordinal() > active.getSeverity().ordinal();
+            boolean reminder = reminderSeconds > 0 && lastNotified != null
+                    && now.isAfter(lastNotified.plusSeconds(Math.max(60, reminderSeconds)));
+            active.setLastMeasuredAt(measuredAt);
+            if (escalation || reminder) {
+                active.setSeverity(request.getSeverity());
+                active.setMessage(request.getMessage());
+                active.setLastNotifiedAt(now);
+                alertOutboxService.saveAlertCreated(new AlertCreatedPayload(active.getId(), active.getAlertType(),
+                        active.getSeverity().name(), active.getMessage(), null, readingId, active.getNodeId(),
+                        request.getZoneId(), active.getMissionId(), request.getTriggerValue(), measuredAt, active.getFarmId()));
+            }
             return Optional.empty();
         }
 
@@ -113,6 +145,8 @@ public class AlertService {
         Alert alert = alertMapper.toAlert(request);
         alert.setStatus(AlertStatus.NEW);
         alert.setCreatedAt(Instant.now());
+        alert.setLastNotifiedAt(Instant.now());
+        alert.setLastMeasuredAt(request.getTriggeredAt());
 
         // Task 8: Lưu ID bản ghi cảm biến tạo ra Alert
         // Alert thủ công vẫn có readingId = null
@@ -133,7 +167,8 @@ public class AlertService {
                 request.getZoneId(),
                 savedAlert.getMissionId(),
                 request.getTriggerValue(),
-                request.getTriggeredAt() == null ? Instant.now() : request.getTriggeredAt()
+                request.getTriggeredAt() == null ? Instant.now() : request.getTriggeredAt(),
+                savedAlert.getFarmId()
         );
 
         alertOutboxService.saveAlertCreated(payload);

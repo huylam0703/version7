@@ -1,5 +1,6 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using System.Net.Mail;
 
 using NotificationService.Application.Events;
 using NotificationService.Domain.Entities;
@@ -7,7 +8,7 @@ using NotificationService.Infrastructure.Data;
 
 namespace NotificationService.Infrastructure.Services;
 
-internal sealed class NotificationEventStore(NotificationDbContext database)
+internal sealed class NotificationEventStore(NotificationDbContext database, NotificationEmailComposer composer)
     : INotificationEventStore
 {
     public Task<bool> ContainsAsync(Guid eventId, CancellationToken cancellationToken)
@@ -20,6 +21,9 @@ internal sealed class NotificationEventStore(NotificationDbContext database)
         bool pushEnabled,
         CancellationToken cancellationToken)
     {
+        var email = emailEnabled && targets.Any(t => t.EmailEnabled && MailAddress.TryCreate(t.Email, out var address)
+            && address.Address == t.Email)
+            ? await composer.ComposeAsync(notificationEvent, cancellationToken) : default;
         database.ProcessedNotificationEvents.Add(new ProcessedNotificationEvent
         {
             EventId = notificationEvent.EventId,
@@ -48,14 +52,15 @@ internal sealed class NotificationEventStore(NotificationDbContext database)
                     SubscriptionId = id
                 }));
             }
-            if (emailEnabled)
+            if (emailEnabled && target.EmailEnabled && MailAddress.TryCreate(target.Email, out var address)
+                && address.Address == target.Email)
                 database.NotificationEmails.Add(new NotificationEmail
                 {
                     EventId = notificationEvent.EventId,
                     UserId = target.UserId,
                     Recipient = target.Email!,
-                    Subject = notificationEvent.Title,
-                    Body = notificationEvent.Message
+                    Subject = email.Subject!,
+                    Body = email.Body!
                 });
         }
 

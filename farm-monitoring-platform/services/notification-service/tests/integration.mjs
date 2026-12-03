@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 // Real SQL Server and RabbitMQ, with local-only Auth and SMTP test servers.
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const dockerImage = process.env.NOTI_TEST_DOCKER_IMAGE;
 const project = path.join(root, 'NotificationService.Api', 'NotificationService.Api.csproj');
 const migrationsProject = path.join(root, 'NotificationService.Infrastructure', 'NotificationService.Infrastructure.csproj');
 const dll = path.join(root, 'NotificationService.Api', 'bin', 'Debug', 'net10.0', 'NotificationService.Api.dll');
@@ -38,6 +39,10 @@ let smtpUnavailable = false;
 let tokenRequests = 0;
 let recipientRequests = 0;
 let recipientCount = 1;
+let directoryOverride = null;
+let lookupUnavailable = false;
+let lookupMissing = false;
+let lookupRequests = 0;
 const sockets = new Set();
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -75,10 +80,17 @@ const auth = http.createServer(async (request, response) => {
       return;
     }
     if (authUnavailable) response.writeHead(503).end('{}');
-    else response.end(JSON.stringify({ result: [
-      { userId: adminId, email: 'admin@noti.test' },
-      { userId: secondAdminId, email: 'second@noti.test' },
+    else response.end(JSON.stringify({ result: directoryOverride ?? [
+      { userId: adminId, email: 'admin@noti.test', role: 'ADMIN' },
+      { userId: secondAdminId, email: 'second@noti.test', role: 'ADMIN' },
     ].slice(0, recipientCount) }));
+  } else if (request.url.startsWith('/internal/v1/notification-missions/') || request.url.startsWith('/api/v1/farms/')) {
+    assert.equal(request.headers.authorization, 'Bearer integration-service-token');
+    lookupRequests++;
+    if (lookupUnavailable) { response.writeHead(503).end('{}'); return; }
+    if (lookupMissing) { response.writeHead(404).end('{}'); return; }
+    response.end(JSON.stringify({ name: request.url.startsWith('/api/v1/farms/')
+      ? 'Farm 1 & <vườn>' : 'Thu thập ánh sáng <test>' }));
   } else response.writeHead(404).end('{}');
 });
 
@@ -114,8 +126,8 @@ const smtp = net.createServer(socket => {
   });
 });
 
-const listen = server => new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server.address().port)));
-const authUrl = `http://127.0.0.1:${await listen(auth)}`;
+const listen = server => new Promise(resolve => server.listen(0, dockerImage ? '0.0.0.0' : '127.0.0.1', () => resolve(server.address().port)));
+const authUrl = `http://${dockerImage ? 'host.docker.internal' : '127.0.0.1'}:${await listen(auth)}`;
 const smtpPort = await listen(smtp);
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function waitFor(check, label, timeout = 30000) {
@@ -166,22 +178,30 @@ async function start(overrides = {}) {
   const port = await listen(reservation);
   await new Promise(resolve => reservation.close(resolve));
   const app = { url: `http://127.0.0.1:${port}`, logs: '' };
-  app.process = spawn('dotnet', [dll, '--urls', app.url], {
+  const settings = {
     cwd: path.dirname(project), windowsHide: true,
     env: { ...process.env, ASPNETCORE_ENVIRONMENT: 'Development',
       ConnectionStrings__Default: `Server=${sqlAddress};Database=${database};User Id=sa;Password=${sqlPassword};TrustServerCertificate=True`,
       Jwt__MetadataAddress: `${authUrl}/.well-known/openid-configuration`,
-      RabbitMq__Enabled: 'true', RabbitMq__Host: '127.0.0.1', RabbitMq__Port: rabbitAmqpPort,
+      RabbitMq__Enabled: 'true', RabbitMq__Host: dockerImage ? 'host.docker.internal' : '127.0.0.1', RabbitMq__Port: rabbitAmqpPort,
       RabbitMq__VirtualHost: vhost,
       RabbitMq__User: rabbitUser, RabbitMq__Password: rabbitPassword,
       Notifications__RecipientSource: 'UserAuth', Notifications__MissionSource: 'Direct',
       UserAuth__BaseUrl: `${authUrl}/`, UserAuth__ClientSecret: 'integration-secret',
-      Email__Enabled: 'true', Email__Host: '127.0.0.1', Email__Port: String(smtpPort),
+      Mission__BaseUrl: `${authUrl}/`, FarmDevice__BaseUrl: `${authUrl}/`,
+      Notifications__PublicAppUrl: 'https://farm.example.test',
+      Email__Enabled: 'true', Email__Host: dockerImage ? 'host.docker.internal' : '127.0.0.1', Email__Port: String(smtpPort),
       Email__EnableSsl: 'false', Email__From: 'notifications@noti.test',
       Email__RetrySeconds: '2', Email__MaxAttempts: '3',
       Logging__LogLevel__Default: 'Warning', ...overrides },
     stdio: ['ignore', 'pipe', 'pipe'],
-  });
+  };
+  if (dockerImage) {
+    app.container = `noti-integration-${randomUUID()}`;
+    const keys = Object.keys(settings.env).filter(key => key.includes('__') || key === 'ASPNETCORE_ENVIRONMENT' || key === 'GOOGLE_APPLICATION_CREDENTIALS');
+    app.process = spawn('docker', ['run', '--rm', '--name', app.container, '-p', `127.0.0.1:${port}:8080`,
+      ...keys.flatMap(key => ['-e', key]), '--entrypoint', 'dotnet', dockerImage, 'NotificationService.Api.dll'], settings);
+  } else app.process = spawn('dotnet', [dll, '--urls', app.url], settings);
   applications.push(app);
   app.process.stdout.on('data', data => { app.logs += data; });
   app.process.stderr.on('data', data => { app.logs += data; });
@@ -194,7 +214,8 @@ async function start(overrides = {}) {
 async function stop(app) {
   if (app.process.exitCode !== null || app.process.signalCode !== null) return;
   const exited = new Promise(resolve => app.process.once('exit', resolve));
-  app.process.kill();
+  if (app.container) execFileSync('docker', ['stop', '-t', '2', app.container], { stdio: 'pipe' });
+  else app.process.kill();
   await exited;
 }
 async function api(app, route, method = 'GET', token = jwt(), body) {
@@ -214,12 +235,12 @@ try {
 
   // Exercise upgrade from the earlier SourceEventId schema, including backfill.
   const migrationScript = path.join(temporary, 'previous.sql');
-  execFileSync('dotnet', ['ef', 'migrations', 'script', '0', '20261116150000_AddSourceEventId',
+  if (!dockerImage) execFileSync('dotnet', ['ef', 'migrations', 'script', '0', '20261116150000_AddSourceEventId',
     '--no-build', '--project', migrationsProject, '--startup-project', project, '--output', migrationScript], {
     env: { ...process.env, ConnectionStrings__Default: 'Server=localhost;Database=unused;Integrated Security=true;TrustServerCertificate=True' },
     stdio: 'pipe',
   });
-  sql(readFileSync(migrationScript, 'utf8').replace(/^\uFEFF/, ''));
+  sql(readFileSync(dockerImage ? process.env.NOTI_TEST_PREVIOUS_MIGRATION_SCRIPT : migrationScript, 'utf8').replace(/^\uFEFF/, ''));
   const legacyId = randomUUID();
   sql(`INSERT INTO Notifications (Id,UserId,Title,Message,Type,IsRead,CreatedAt,SourceEventId)
        VALUES (NEWID(),'${adminId}','Legacy','Legacy','ALERT',0,SYSUTCDATETIME(),'${legacyId}')`);
@@ -299,12 +320,31 @@ try {
   assert.deepEqual(await inbox(), []);
   console.log('PASS manual create, input validation, unread counts, repeat reads and ownership');
 
-  const sample = event();
+  const emailMissionId = randomUUID(), emailFarmId = randomUUID();
+  const sample = event('alert.created', { missionId: emailMissionId, farmId: emailFarmId,
+    message: `Sensor LIGHT value 1674.17 lux is below minimum threshold [5000.00, 30000.00] at 2026-12-03T14:29:33.833Z | Mission: ${emailMissionId} | Reading: ${randomUUID()}` });
   await publish(sample);
   await waitFor(() => emailSent(sample.eventId), 'event and SMTP delivery');
   assert(tokenRequests > 0 && recipientRequests > 0);
   assert.equal(receivedMail.length, 1);
   assert(receivedMail[0].includes('admin@noti.test'));
+  const emailBody = sql(`SELECT Body FROM NotificationEmails WHERE EventId='${sample.eventId}'`);
+  assert(emailBody.includes('Cảm biến LIGHT có giá trị: 1674.17 lux đã vượt ngưỡng cho phép.'));
+  assert(emailBody.includes('Nhiệm vụ: Thu thập ánh sáng <test>'));
+  assert(emailBody.includes('Trang trại: Farm 1 & <vườn>'));
+  assert(emailBody.includes('https://farm.example.test/alerts'));
+  assert(!emailBody.includes(emailMissionId) && !emailBody.includes(emailFarmId));
+  assert(!emailBody.includes('5000.00') && !emailBody.includes('Reading:') && !emailBody.includes('2026-12-03T'));
+  // Decode quoted-printable/base64 MIME alternatives before checking formatting and escaping.
+  const rawMail = receivedMail[0];
+  const decodedMail = rawMail.replace(/=\r?\n/g, '').replace(/=([\da-f]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+  const htmlPart = /Content-Type: text\/html[^]*?\r\n\r\n([^]*?)(?=\r\n--)/i.exec(rawMail);
+  assert(htmlPart, 'HTML alternative is present');
+  const html = /Content-Transfer-Encoding: base64/i.test(htmlPart[0])
+    ? Buffer.from(htmlPart[1].replace(/\s/g, ''), 'base64').toString('utf8') : decodedMail;
+  assert(html.includes('<strong>LIGHT</strong>') && html.includes('<strong>1674.17 lux</strong>'));
+  assert(html.includes('&lt;test&gt;') && !html.includes('<test>'));
+  assert(html.includes('href="https://farm.example.test/alerts"'));
   let items = await (await api(app, '/me')).json();
   const item = items.find(value => value.sourceEventId === sample.eventId);
   assert(item);
@@ -381,6 +421,12 @@ try {
     'email attempts exhausted');
   smtpUnavailable = false;
   console.log('PASS failed email stops after configured maximum attempts');
+  const failedDeliveryId = sql(`SELECT Id FROM NotificationEmails WHERE EventId='${failedEmail.eventId}'`);
+  assert.equal((await api(app, `/email-deliveries/${failedDeliveryId}/retry`, 'POST', jwt(randomUUID(), 'OPERATOR'))).status, 404);
+  assert.equal((await api(app, `/email-deliveries/${failedDeliveryId}/retry`, 'POST')).status, 204);
+  await waitFor(() => emailSent(failedEmail.eventId), 'manual retry of failed email');
+  assert.equal((await api(app, `/email-deliveries/${failedDeliveryId}/retry`, 'POST')).status, 404);
+  console.log('PASS owner-only explicit retry cannot resend an already accepted email');
 
   recipientCount = 2;
   const multiple = event();
@@ -469,6 +515,71 @@ try {
   assert.equal((await api(app, `${pushRoute}/${replacementId}`, 'DELETE', otherToken)).status, 204);
   assert.equal(Number(sql(`SELECT COUNT(*) FROM PushSubscriptions WHERE Id='${replacementId}'`)), 0);
   console.log('PASS changing accounts detaches the old browser subscription and the owner can revoke it');
+
+  const farmA = randomUUID();
+  const farmB = randomUUID();
+  const scopedUser = randomUUID();
+  const otherFarmUser = randomUUID();
+  directoryOverride = [
+    { userId: adminId, role: 'ADMIN', email: 'not-an-email' },
+    { userId: scopedUser, role: 'OPERATOR', email: 'scoped@noti.test' },
+    { userId: otherFarmUser, role: 'OPERATOR', email: 'other-farm@noti.test' },
+  ];
+  assert.equal((await api(app, `/farms/${farmA}/recipients/${scopedUser}`, 'PUT', jwt(scopedUser, 'OPERATOR'))).status, 403);
+  assert.equal((await api(app, `/farms/${farmA}/recipients/${scopedUser}`, 'PUT')).status, 204);
+  assert.equal((await api(app, `/farms/${farmB}/recipients/${otherFarmUser}`, 'PUT')).status, 204);
+  const scopedEvent = event('alert.created', { farmId: farmA });
+  await Promise.all([publish(scopedEvent), publish(scopedEvent)]);
+  await waitFor(() => emailSent(scopedEvent.eventId), 'farm-scoped email');
+  assert.equal(Number(sql(`SELECT COUNT(*) FROM NotificationEmails WHERE EventId='${scopedEvent.eventId}'`)), 1);
+  assert.equal(sql(`SELECT Recipient FROM NotificationEmails WHERE EventId='${scopedEvent.eventId}'`), 'scoped@noti.test');
+  assert.equal(Number(sql(`SELECT COUNT(*) FROM Notifications WHERE SourceEventId='${scopedEvent.eventId}' AND UserId='${otherFarmUser}'`)), 0);
+  console.log('PASS farm routing, ADMIN-only assignment, invalid recipient isolation and duplicate suppression');
+
+  const scopedToken = jwt(scopedUser, 'OPERATOR');
+  assert.equal((await api(app, '/email-preference', 'PUT', scopedToken, { enabled: false })).status, 200);
+  const optedOut = event('alert.created', { farmId: farmA });
+  await publish(optedOut);
+  await waitFor(() => processed(optedOut.eventId), 'opted-out event persisted');
+  assert.equal(Number(sql(`SELECT COUNT(*) FROM NotificationEmails WHERE EventId='${optedOut.eventId}'`)), 0);
+  assert.equal(Number(sql(`SELECT COUNT(*) FROM Notifications WHERE SourceEventId='${optedOut.eventId}' AND UserId='${scopedUser}'`)), 1);
+  assert.equal((await api(app, '/email-preference', 'GET', scopedToken).then(r => r.json())).enabled, false);
+  const ownDeliveries = await api(app, '/email-deliveries', 'GET', scopedToken).then(r => r.json());
+  assert.equal(ownDeliveries.length, 1);
+  assert.equal(ownDeliveries[0].status, 'SMTP_ACCEPTED');
+  assert.equal((await api(app, '/email-deliveries', 'GET', jwt(otherFarmUser, 'OPERATOR')).then(r => r.json())).length, 0);
+  console.log('PASS per-user email opt-out preserves inbox and delivery history is private');
+
+  assert.equal((await api(app, '/email-preference', 'PUT', scopedToken, { enabled: true })).status, 200);
+  await api(app, `/farms/${farmA}/recipients/${scopedUser}`, 'DELETE');
+  const unassigned = event('alert.created', { farmId: farmA });
+  await publish(unassigned);
+  await waitFor(() => processed(unassigned.eventId), 'revoked assignment event');
+  assert.equal(Number(sql(`SELECT COUNT(*) FROM Notifications WHERE SourceEventId='${unassigned.eventId}' AND UserId='${scopedUser}'`)), 0);
+  console.log('PASS removing farm assignment prevents subsequent delivery');
+  directoryOverride = null;
+  recipientCount = 1;
+  lookupUnavailable = true;
+  const lookupsBeforeFailure = lookupRequests;
+  const delayedContext = event('alert.created', { missionId: randomUUID(), farmId: randomUUID(),
+    message: 'Sensor SOIL_MOISTURE value 15.00 % is below minimum threshold [30.00, 80.00] at 2026-12-03T14:29:33Z' });
+  await publish(delayedContext);
+  await waitFor(() => lookupRequests > lookupsBeforeFailure, 'name lookup attempted');
+  assert(!processed(delayedContext.eventId));
+  assert.equal(Number(sql(`SELECT COUNT(*) FROM Notifications WHERE SourceEventId='${delayedContext.eventId}'`)), 0);
+  lookupUnavailable = false;
+  await waitFor(() => emailSent(delayedContext.eventId), 'name lookup retry recovers');
+  assert(sql(`SELECT Body FROM NotificationEmails WHERE EventId='${delayedContext.eventId}'`).includes('15.00 %'));
+  lookupMissing = true;
+  const deletedContext = event('alert.created', { missionId: randomUUID(), farmId: randomUUID(),
+    message: 'Sensor WATER_LEVEL value 2.50 cm is below minimum threshold [10.00, 20.00] at 2026-12-03T14:29:33Z' });
+  await publish(deletedContext);
+  await waitFor(() => emailSent(deletedContext.eventId), 'deleted context fallback');
+  const missingBody = sql(`SELECT Body FROM NotificationEmails WHERE EventId='${deletedContext.eventId}'`);
+  assert(missingBody.includes('2.50 cm') && missingBody.includes('Không còn thông tin nhiệm vụ')
+    && missingBody.includes('Không còn thông tin trang trại'));
+  assert(!missingBody.includes(deletedContext.payload.missionId) && !missingBody.includes(deletedContext.payload.farmId));
+  console.log('PASS readable Vietnamese email, HTML escaping, configured URL, %/cm units, name retries and deleted-name fallback');
   console.log('All notification integration scenarios passed. SMTP messages remained in the local test sink.');
 } finally {
   for (const app of applications) await stop(app);

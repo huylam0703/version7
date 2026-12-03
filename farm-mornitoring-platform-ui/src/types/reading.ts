@@ -37,7 +37,7 @@ export type TimePoint = {
   bucketStart: string
   sensorType: string
   unit: string | null
-  valueKind: 'PHYSICAL' | 'ADC_RAW'
+  valueKind: 'PHYSICAL' | 'CONVERTED' | 'ADC_RAW'
   adcResolutionBits: number | null
   min: number
   max: number

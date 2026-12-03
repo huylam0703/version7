@@ -12,7 +12,7 @@ async function load(file, imports = {}) {
   const context = vm.createContext({ AbortController })
   const module = new vm.SourceTextModule(code, { context })
   await module.link(async id => {
-    const values = id in imports ? imports[id] : await import(id)
+    const values = id in imports ? imports[id] : id.endsWith('/helpers') ? await load('src/helpers.ts') : await import(id)
     return new vm.SyntheticModule(Object.keys(values), function () {
       for (const key of Object.keys(values)) this.setExport(key, values[key])
     }, { context })
@@ -42,6 +42,14 @@ const readings = [
   row(5, 'b', 'waterLevel', 12, 'cm'),
 ]
 const markup = rows => renderToStaticMarkup(React.createElement(SensorNodeReadings, { readings: rows }))
+
+test('newest invalid measurement remains visible instead of falling back to an old valid value', () => {
+  const invalid = { ...readings[0], id: '99', value: 99, validationStatus: 'INVALID', recordedAt: '2026-12-03T01:00:00Z' }
+  const result = group(nodes, [{ ...readings[0], validationStatus: 'VALID' }, invalid]).get('a')
+  assert.equal(result[0].value, 99)
+  assert.ok(markup(result).includes('Không hợp lệ (INVALID)'))
+  assert.ok(!markup([{ ...readings[0], validationStatus: 'VALID' }]).includes('Không hợp lệ'))
+})
 
 test('all sensors: three readings on A, two on B, zero preserved and same renderer for card/popup', () => {
   const grouped = group(nodes, readings)
@@ -94,7 +102,7 @@ test('latest API normalization handles paginated responses, filters, null values
   const requests = []
   const dtos = readings.map(r => ({ id: Number(r.id), nodeId: r.sensorNodeId,
     sensorType: { airTemperature: 'AIR_TEMP', airHumidity: 'AIR_HUMIDITY', lightIntensity: 'LIGHT', soilMoisture: 'SOIL_MOISTURE', waterLevel: 'WATER_LEVEL' }[r.sensorType],
-    sensorValue: r.value, unit: r.unit, measuredAt: r.recordedAt,
+    sensorValue: r.value, unit: r.unit, measuredAt: r.recordedAt, validationStatus: r.id === '1' ? 'INVALID' : 'VALID',
   }))
   dtos.push(null, { ...dtos[0], id: 6, sensorValue: null }, { ...dtos[0], id: 7, nodeId: null })
   const pagination = await load('src/api/pagination.ts', { './axiosClient': { default: {
@@ -107,19 +115,24 @@ test('latest API normalization handles paginated responses, filters, null values
     '../axiosClient': { default: {} }, '../pagination': pagination, '../farm-device/sensorNodeApi': { sensorNodeApi: {} },
   })
   const signal = new AbortController().signal
-  const result = await sensorApi.latest({ farmId: 'f1', zoneId: 'z1', sensorNodeId: 'a', sensorType: 'airTemperature' }, signal)
+  const result = await sensorApi.latest({ farmId: 'f1', zoneId: 'z1', sensorNodeId: 'a', sensorType: 'airTemperature', includeInvalid: true }, signal)
   assert.equal(result.length, 5)
+  assert.equal(result.find(r => r.id === '1').validationStatus, 'INVALID')
   assert.equal(result.find(r => r.sensorType === 'lightIntensity').value, 0)
   assert.equal(result[0].valueKind, undefined)
   assert.equal(requests.length, 2)
   for (const request of requests) {
     assert.equal(request.url, '/v1/readings/latest')
+    assert.equal(request.params.validationStatus, undefined)
     assert.equal(request.signal, signal)
     assert.equal(request.params.farmId, 'f1'); assert.equal(request.params.zoneId, 'z1')
     assert.equal(request.params.nodeId, 'a'); assert.equal(request.params.sensorType, 'AIR_TEMP')
   }
   // Even an overbroad backend response cannot leak other sensor types into the selected view.
   assert.equal([...group(nodes, result, 'airTemperature').values()].flat().length, 1)
+  requests.length = 0
+  await sensorApi.readings({}, signal)
+  assert.ok(requests.every(request => request.params.validationStatus === 'VALID'))
 })
 
 test('monitor page renders every reading in both cards and map popups and narrows selected types', async () => {

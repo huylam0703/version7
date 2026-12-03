@@ -3,12 +3,15 @@ using NotificationService.Application.Events;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json.Serialization;
+using Microsoft.EntityFrameworkCore;
+using NotificationService.Infrastructure.Data;
 
 namespace NotificationService.Infrastructure.Services;
 
-public sealed class NotificationRecipients(IConfiguration configuration, IHttpClientFactory httpClientFactory) : INotificationRecipients
+public sealed class NotificationRecipients(IConfiguration configuration, IHttpClientFactory httpClientFactory,
+    NotificationDbContext database) : INotificationRecipients
 {
-    public async Task<IReadOnlyList<NotificationRecipient>> GetAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<NotificationRecipient>> GetAsync(Guid? farmId, CancellationToken cancellationToken)
     {
         NotificationRecipient[] recipients;
         var mode = configuration["Notifications:RecipientSource"] ?? "Configuration";
@@ -35,6 +38,12 @@ public sealed class NotificationRecipients(IConfiguration configuration, IHttpCl
                 configuration["UserAuth:RecipientsPath"] ?? "internal/v1/users/notification-recipients",
                 cancellationToken);
             recipients = response?.Result ?? throw new InvalidOperationException("Invalid recipient response");
+            // An explicit scope list is the source of truth for non-global administrators.
+            var assigned = farmId.HasValue
+                ? await database.FarmNotificationRecipients.Where(r => r.FarmId == farmId.Value)
+                    .Select(r => r.UserId).ToListAsync(cancellationToken)
+                : [];
+            recipients = recipients.Where(r => r.Role == "ADMIN" || assigned.Contains(r.UserId)).ToArray();
         }
         else if (mode == "Configuration")
         {
@@ -45,7 +54,15 @@ public sealed class NotificationRecipients(IConfiguration configuration, IHttpCl
         }
         else throw new InvalidOperationException("Unknown Notifications:RecipientSource");
 
-        return recipients;
+        if (mode == "Configuration" && (recipients.Length == 0 || recipients.Any(r => r.UserId == Guid.Empty)))
+            throw new InvalidOperationException("Configure a non-empty notification recipient UserId");
+        var disabled = await database.EmailPreferences.Where(p => !p.Enabled)
+            .Select(p => p.UserId).ToListAsync(cancellationToken);
+        return recipients.Select(r => new NotificationRecipient
+        {
+            UserId = r.UserId, Email = r.Email, Role = r.Role,
+            EmailEnabled = r.EmailEnabled && !disabled.Contains(r.UserId)
+        }).ToArray();
     }
 
     private class ServiceToken

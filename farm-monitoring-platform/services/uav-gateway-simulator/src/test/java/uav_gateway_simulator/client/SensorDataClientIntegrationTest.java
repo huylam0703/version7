@@ -53,11 +53,12 @@ class SensorDataClientIntegrationTest {
             var collected = measured.plusSeconds(2);
             var missionId = UUID.randomUUID();
             var executionId = UUID.randomUUID();
+            var farmId = UUID.randomUUID();
             var response = client.sendBatch(List.of(
                     new SensorReadingRequest("node-1", "WATER_LEVEL", 0d, measured, collected,
-                            10.03, 105.78, "ADC_COUNT", "ADC_RAW", 12, missionId, executionId),
+                            10.03, 105.78, "ADC_COUNT", "ADC_RAW", 12, missionId, executionId, farmId),
                     new SensorReadingRequest("node-1", "SOIL_MOISTURE", 2425d, measured, collected,
-                            10.03, 105.78, "ADC_COUNT", "ADC_RAW", 12, missionId, executionId)
+                            10.03, 105.78, "ADC_COUNT", "ADC_RAW", 12, missionId, executionId, farmId)
             ));
 
             assertEquals("POST", method.get());
@@ -78,6 +79,7 @@ class SensorDataClientIntegrationTest {
             for (var item : readings) {
                 assertEquals(missionId.toString(), item.get("missionId").asString());
                 assertEquals(executionId.toString(), item.get("executionId").asString());
+                assertEquals(farmId.toString(), item.get("farmId").asString());
             }
             assertEquals(17L, response.items().getFirst().id());
             assertEquals("DUPLICATE", response.items().getLast().status());

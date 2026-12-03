@@ -81,6 +81,7 @@ public class JwtService : IJwtService
             new Dictionary<string, object>
             {
                 ["sub"] = clientId,
+                ["client_id"] = clientId,
                 ["role"] = FarmRole.Service,
                 ["jti"] = Guid.NewGuid().ToString()
             },

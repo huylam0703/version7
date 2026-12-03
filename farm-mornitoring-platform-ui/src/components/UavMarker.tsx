@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Marker, Popup } from 'react-leaflet'
 import L from 'leaflet'
 import type { ReactNode } from 'react'
+import { parseInstant } from '../helpers'
 
 type UavMarkerProps = {
   position: [number, number]
@@ -45,7 +46,7 @@ export function UavMarker({ position, heading = 0, label = 'UAV', status, timest
   useEffect(() => {
     const from = displayRef.current
     const backendDelta = timestamp && lastTimestampRef.current
-      ? new Date(timestamp).getTime() - new Date(lastTimestampRef.current).getTime()
+      ? parseInstant(timestamp) - parseInstant(lastTimestampRef.current)
       : 0
     lastTimestampRef.current = timestamp
 

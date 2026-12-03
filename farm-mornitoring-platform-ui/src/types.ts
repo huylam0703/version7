@@ -79,6 +79,7 @@ export type SensorNode = {
 
 export type SensorReading = {
   id: string
+  validationStatus?: 'VALID' | 'INVALID'
   sensorNodeId: string
   sensorType: SensorType
   value: number

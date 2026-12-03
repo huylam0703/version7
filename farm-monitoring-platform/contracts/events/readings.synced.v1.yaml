@@ -17,6 +17,8 @@ components:
         farmId:     { type: string, format: uuid, nullable: true }
         sensorCode: { type: string, description: "Canonical sensor code. Supply this or typeId." }
         unit:       { type: string, nullable: true }
+        valueKind:  { type: string, enum: [PHYSICAL, CONVERTED, ADC_RAW], nullable: true }
+        adcResolutionBits: { type: integer, nullable: true }
         channelId:  { type: string, format: uuid }
         missionId:  { type: string, format: uuid, nullable: true }
         value:      { type: number, format: double }

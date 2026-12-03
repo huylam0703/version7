@@ -1,6 +1,7 @@
 import axiosClient from '../axiosClient'
 import { listAll } from '../pagination'
 import { sensorNodeApi } from '../farm-device/sensorNodeApi'
+import { normalizeReadingUnit, parseInstant, vietnamDateBoundary } from '../../helpers'
 
 import type {
   SensorNodeDto,
@@ -44,6 +45,7 @@ const toSensorNode = (node: SensorNodeDto, sensorType?: SensorType): SensorNode 
 
 type ReadingDto = {
   id: number
+  validationStatus?: 'VALID' | 'INVALID'
   nodeId: string
   sensorType: string
   sensorValue: number
@@ -56,6 +58,7 @@ type ReadingDto = {
 }
 
 type ReadingFilters = {
+  includeInvalid?: boolean
   farmId?: string
   zoneId?: string
   sensorNodeId?: string
@@ -66,15 +69,12 @@ type ReadingFilters = {
 }
 
 function dateBoundary(date: string | undefined, nextDay = false) {
-  if (!date) return undefined
-  const boundary = new Date(date + 'T00:00:00')
-  if (nextDay) boundary.setDate(boundary.getDate() + 1)
-  return boundary.toISOString()
+  return vietnamDateBoundary(date, nextDay)
 }
 
 async function loadReadings(
   path: string,
-  { farmId, zoneId, sensorNodeId, sensorNodeCode, sensorType, from, to }: ReadingFilters,
+  { farmId, zoneId, sensorNodeId, sensorNodeCode, sensorType, from, to, includeInvalid }: ReadingFilters,
   signal?: AbortSignal,
 ): Promise<SensorReading[]> {
   if (from && to && from > to) {
@@ -87,7 +87,7 @@ async function loadReadings(
     sensorType: sensorType && sensorCodes[sensorType],
     from: dateBoundary(from),
     to: dateBoundary(to, true),
-    validationStatus: 'VALID',
+    validationStatus: includeInvalid ? undefined : 'VALID',
     sortBy: 'measuredAt',
     sortDirection: 'asc',
   }
@@ -106,17 +106,18 @@ async function loadReadings(
 
     return [{
       id: String(reading.id),
+      validationStatus: reading.validationStatus,
       sensorNodeId: reading.nodeId,
       sensorType: type,
       value: reading.sensorValue,
-      unit: reading.unit ?? undefined,
+      unit: normalizeReadingUnit(reading.unit),
       valueKind: reading.valueKind ?? undefined,
       adcResolutionBits: reading.adcResolutionBits ?? undefined,
       recordedAt: reading.measuredAt,
       farmId: reading.farmId ?? undefined,
       zoneId: reading.zoneId ?? undefined,
     }]
-  }).sort((a, b) => Date.parse(a.recordedAt) - Date.parse(b.recordedAt) || Number(a.id) - Number(b.id))
+  }).sort((a, b) => parseInstant(a.recordedAt) - parseInstant(b.recordedAt) || Number(a.id) - Number(b.id))
 }
 
 export function withReadingLocations(readings: SensorReading[], nodes: SensorNode[]) {

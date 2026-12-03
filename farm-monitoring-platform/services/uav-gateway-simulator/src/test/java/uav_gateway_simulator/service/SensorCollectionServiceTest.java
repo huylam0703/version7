@@ -299,6 +299,17 @@ class SensorCollectionServiceTest {
         var secondMission = UUID.randomUUID();
         var firstExecution = UUID.randomUUID();
         var secondExecution = UUID.randomUUID();
+        var firstFarm = UUID.randomUUID();
+        var secondFarm = UUID.randomUUID();
+        var missionClient = mock(uav_gateway_simulator.client.MissionClient.class);
+        var firstDetail = mock(uav_gateway_simulator.dto.response.MissionDetailResponse.class);
+        var secondDetail = mock(uav_gateway_simulator.dto.response.MissionDetailResponse.class);
+        when(firstDetail.missionId()).thenReturn(firstMission);
+        when(firstDetail.farmId()).thenReturn(firstFarm);
+        when(secondDetail.missionId()).thenReturn(secondMission);
+        when(secondDetail.farmId()).thenReturn(secondFarm);
+        when(missionClient.getMissionDetail(firstMission)).thenReturn(firstDetail);
+        when(missionClient.getMissionDetail(secondMission)).thenReturn(secondDetail);
         var esp32 = mock(Esp32Client.class);
         var waypoint = new WaypointResponse(UUID.randomUUID(), 1, new BigDecimal("10.03"),
                 new BigDecimal("105.78"), null, null, List.of(nodeId));
@@ -312,7 +323,7 @@ class SensorCollectionServiceTest {
             return valid();
         });
         var collector = new WaypointSensorCollectionService(esp32, new Esp32ReadingMapper(), service,
-                mock(MissionCancellationService.class), mock(RecoveryLeaseRegistry.class));
+                mock(MissionCancellationService.class), mock(RecoveryLeaseRegistry.class), missionClient);
         try (var executor = java.util.concurrent.Executors.newFixedThreadPool(2)) {
             var first = executor.submit(() -> collector.collect(firstMission, firstExecution, waypoint));
             var second = executor.submit(() -> collector.collect(secondMission, secondExecution, waypoint));
@@ -323,6 +334,8 @@ class SensorCollectionServiceTest {
         assertTrue(sent.stream().anyMatch(reading -> firstMission.equals(reading.missionId()) && firstExecution.equals(reading.executionId())));
         assertTrue(sent.stream().anyMatch(reading -> secondMission.equals(reading.missionId()) && secondExecution.equals(reading.executionId())));
         assertTrue(sent.stream().allMatch(reading -> nodeId.toString().equals(reading.nodeId())));
+        assertTrue(sent.stream().allMatch(reading -> firstMission.equals(reading.missionId())
+                ? firstFarm.equals(reading.farmId()) : secondFarm.equals(reading.farmId())));
         assertEquals(0, countFiles(".json"));
     }
 

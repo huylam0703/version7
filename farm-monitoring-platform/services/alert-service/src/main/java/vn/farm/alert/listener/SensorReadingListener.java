@@ -62,7 +62,9 @@ public class SensorReadingListener {
                 request.setTriggerValue(reading.value());
                 request.setTriggeredAt(reading.measuredAt());
                 request.setSeverity(result.severity());
-                request.setMessage(result.message());
+                request.setMessage(result.message()
+                        + (reading.missionId() == null ? "" : " | Mission: " + reading.missionId())
+                        + " | Reading: " + reading.readingId());
                 request.setReadingId(reading.readingId());
 
                 var createdAlert = alertService.createSensorAlert(request, result.sensorCode(), reading.farmId());

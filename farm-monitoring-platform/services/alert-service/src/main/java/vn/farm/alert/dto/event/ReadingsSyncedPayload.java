@@ -14,6 +14,14 @@ public record ReadingsSyncedPayload(
         Instant measuredAt,
         UUID farmId,
         String sensorCode,
-        String unit
+        String unit,
+        String valueKind,
+        Integer adcResolutionBits
 ) {
+    public ReadingsSyncedPayload(UUID readingId, UUID nodeId, UUID zoneId, UUID typeId,
+            UUID channelId, UUID missionId, Double value, Instant measuredAt, UUID farmId,
+            String sensorCode, String unit) {
+        this(readingId, nodeId, zoneId, typeId, channelId, missionId, value, measuredAt,
+                farmId, sensorCode, unit, null, null);
+    }
 }

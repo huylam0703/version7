@@ -8,7 +8,7 @@ import { withReadingLocations } from '../../api/operator/sensorApi'
 import type { Farm, SensorNode, SensorReading, SensorType, Zone } from '../../types'
 import { SENSOR_TYPE_LABEL } from '../../types'
 import { Button, Card, Empty, ErrorBox, Input, PageHeader, Select, StatCard, Table } from '../../components/Ui'
-import { downloadCsv, formatDate, formatNumber, readingScaleLabel, statsFromValues } from '../../helpers'
+import { downloadCsv, formatCsvDate, formatDate, formatNumber, preferredReadingScale, readingScaleLabel, statsFromValues } from '../../helpers'
 
 export function SensorHistoryPage() {
   const [farms, setFarms] = useState<Farm[]>([])
@@ -54,6 +54,7 @@ export function SensorHistoryPage() {
     setLoading(true)
     setReadings([])
     sensorApi.readings({
+      includeInvalid: true,
       sensorNodeId: nodeId || undefined,
       sensorNodeCode: nodeCode,
       sensorType,
@@ -70,8 +71,8 @@ export function SensorHistoryPage() {
     (!farmId || reading.farmId === farmId) && (!zoneId || reading.zoneId === zoneId),
   )
   const scales = [...new Set(visibleReadings.map(readingScaleLabel))]
-  const currentScale = scales.includes(scale) ? scale : scales[0]
-  const chartReadings = visibleReadings.filter((reading) => readingScaleLabel(reading) === currentScale)
+  const currentScale = scales.includes(scale) ? scale : preferredReadingScale(scales, sensorType)
+  const chartReadings = visibleReadings.filter((reading) => reading.validationStatus !== 'INVALID' && readingScaleLabel(reading) === currentScale)
   const stats = statsFromValues(chartReadings.map((r) => r.value))
   const latest = chartReadings.at(-1)
   const zonesById = new Map(zones.map((zone) => [zone.id, zone.name]))
@@ -80,8 +81,8 @@ export function SensorHistoryPage() {
     <div>
       <PageHeader
         title="Lịch sử dữ liệu cảm biến"
-        description="Xem dữ liệu đo theo thời gian, thống kê và xuất tệp CSV."
-        actions={<Button disabled={visibleReadings.length === 0} onClick={() => downloadCsv('sensor-history.csv', [['Time', 'Value', 'Unit', 'Value kind', 'ADC resolution bits'], ...visibleReadings.map((r) => [r.recordedAt, String(r.value), r.unit || '', r.valueKind || '', String(r.adcResolutionBits ?? '')])])}>Xuất CSV</Button>}
+        description="Xem dữ liệu đo, thống kê và CSV theo giờ Việt Nam (UTC+7). Độ ẩm đất: %, mực nước: cm; dữ liệu ADC lịch sử giữ riêng."
+        actions={<Button disabled={visibleReadings.length === 0} onClick={() => downloadCsv('sensor-history.csv', [['Time (Vietnam UTC+07:00)', 'Value', 'Unit', 'Value kind', 'ADC resolution bits', 'Validation status'], ...visibleReadings.map((r) => [formatCsvDate(r.recordedAt), String(r.value), r.unit || '', r.valueKind || '', String(r.adcResolutionBits ?? ''), r.validationStatus || ''])])}>Xuất CSV</Button>}
       />
       <ErrorBox message={error} />
       {nodeId && <Link className="mb-4 inline-block text-brand" to={`/alerts?nodeId=${encodeURIComponent(nodeId)}`}>Xem cảnh báo của Sensor Node</Link>}
@@ -111,13 +112,13 @@ export function SensorHistoryPage() {
       )}
       {loading && <Empty text="Đang tải lịch sử cảm biến…" />}
       {!loading && !error && visibleReadings.length === 0 && <Empty text="Không có bản đo phù hợp." />}
-      {latest && (
+      {visibleReadings.length > 0 && (
         <>
           <div className="grid gap-3 sm:grid-cols-4">
-            <StatCard label="Thấp nhất" value={formatNumber(stats.min)} />
-            <StatCard label="Cao nhất" value={formatNumber(stats.max)} />
-            <StatCard label="Trung bình" value={formatNumber(stats.avg)} />
-            <StatCard label="Mới nhất" value={formatNumber(latest.value)} hint={formatDate(latest.recordedAt)} />
+            <StatCard label="Thấp nhất" value={latest ? formatNumber(stats.min) : '—'} />
+            <StatCard label="Cao nhất" value={latest ? formatNumber(stats.max) : '—'} />
+            <StatCard label="Trung bình" value={latest ? formatNumber(stats.avg) : '—'} />
+            <StatCard label="Mới nhất hợp lệ" value={latest ? formatNumber(latest.value) : '—'} hint={latest ? formatDate(latest.recordedAt) : 'Chưa có bản đo hợp lệ'} />
           </div>
           <Card className="mt-4">
             <div className="h-64">
@@ -132,11 +133,13 @@ export function SensorHistoryPage() {
             </div>
           </Card>
           <Card className="mt-4">
-            <Table headers={['Thời gian', 'Giá trị', 'Phân khu']}>
+            <p className="mb-2 text-sm text-gray-500">Bản đo không hợp lệ được giữ trong bảng, không đưa vào biểu đồ và thống kê.</p>
+            <Table headers={['Thời gian', 'Giá trị', 'Chất lượng dữ liệu', 'Phân khu']}>
               {visibleReadings.map((r) => (
                 <tr key={r.id}>
                   <td className="px-3 py-2">{formatDate(r.recordedAt)}</td>
                   <td className="px-3 py-2">{r.value} {readingScaleLabel(r)}</td>
+                  <td className={`px-3 py-2 ${r.validationStatus === 'INVALID' ? 'font-semibold text-red-600' : ''}`}>{r.validationStatus === 'INVALID' ? 'Không hợp lệ (INVALID)' : r.validationStatus === 'VALID' ? 'Hợp lệ (VALID)' : 'Chưa rõ'}</td>
                   <td className="px-3 py-2">{(r.zoneId && (zonesById.get(r.zoneId) ?? r.zoneId)) || '—'}</td>
                 </tr>
               ))}

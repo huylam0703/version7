@@ -1,11 +1,12 @@
 
 package uav_gateway_simulator.service;
 
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 import uav_gateway_simulator.client.Esp32Client;
+import uav_gateway_simulator.client.MissionClient;
 import uav_gateway_simulator.dto.request.MissionNodeProgressRequest;
 import uav_gateway_simulator.dto.request.SensorReadingRequest;
 import uav_gateway_simulator.dto.response.WaypointResponse;
@@ -17,7 +18,6 @@ import java.util.List;
 import java.util.UUID;
 
 @Service
-@RequiredArgsConstructor
 @Slf4j
 public class WaypointSensorCollectionService {
 
@@ -26,6 +26,26 @@ public class WaypointSensorCollectionService {
     private final SensorCollectionService sensorCollectionService;
     private final MissionCancellationService cancellationService;
     private final RecoveryLeaseRegistry leaseRegistry;
+    private final MissionClient missionClient;
+
+    @Autowired
+    public WaypointSensorCollectionService(Esp32Client esp32Client, Esp32ReadingMapper readingMapper,
+            SensorCollectionService sensorCollectionService, MissionCancellationService cancellationService,
+            RecoveryLeaseRegistry leaseRegistry, MissionClient missionClient) {
+        this.esp32Client = esp32Client;
+        this.readingMapper = readingMapper;
+        this.sensorCollectionService = sensorCollectionService;
+        this.cancellationService = cancellationService;
+        this.leaseRegistry = leaseRegistry;
+        this.missionClient = missionClient;
+    }
+
+    // Compatibility for direct callers using the earlier constructor.
+    public WaypointSensorCollectionService(Esp32Client esp32Client, Esp32ReadingMapper readingMapper,
+            SensorCollectionService sensorCollectionService, MissionCancellationService cancellationService,
+            RecoveryLeaseRegistry leaseRegistry) {
+        this(esp32Client, readingMapper, sensorCollectionService, cancellationService, leaseRegistry, null);
+    }
 
     public List<MissionNodeProgressRequest> collect(
             UUID missionId,
@@ -33,6 +53,13 @@ public class WaypointSensorCollectionService {
             WaypointResponse waypoint
     ) {
         List<MissionNodeProgressRequest> results = new ArrayList<>();
+        UUID farmId = null;
+        if (missionClient != null) {
+            var mission = missionClient.getMissionDetail(missionId);
+            if (mission == null || !missionId.equals(mission.missionId()) || mission.farmId() == null)
+                throw new IllegalStateException("Mission farm context is required for sensor readings");
+            farmId = mission.farmId();
+        }
 
         List<UUID> nodeIds = waypoint.nodeIds() == null
                 ? List.of()
@@ -63,6 +90,10 @@ public class WaypointSensorCollectionService {
                 // 2. Map JSON into Sensor Reading DTOs
                 List<SensorReadingRequest> readings =
                         readingMapper.map(missionId, executionId, nodeId, data, waypoint);
+                if (farmId != null) {
+                    UUID verifiedFarmId = farmId;
+                    readings = readings.stream().map(r -> r.withFarmId(verifiedFarmId)).toList();
+                }
 
                 if (readings.isEmpty()) {
                     throw new IllegalStateException(

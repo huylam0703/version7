@@ -11,7 +11,7 @@ async function load(file, imports = {}, globals = {}) {
   const context = vm.createContext({ AbortController, URLSearchParams, ...globals })
   const module = new vm.SourceTextModule(code, { context })
   await module.link(async id => {
-    const values = id in imports ? imports[id] : await import(id)
+    const values = id in imports ? imports[id] : id.endsWith('/helpers') ? await load('src/helpers.ts') : await import(id)
     return new vm.SyntheticModule(Object.keys(values), function () {
       for (const key of Object.keys(values)) this.setExport(key, values[key])
     }, { context })
@@ -22,6 +22,8 @@ async function load(file, imports = {}, globals = {}) {
 const flush = () => new Promise(resolve => setImmediate(resolve))
 const dto = (id, status = 'NEW', severity = 'HIGH') => ({ id, status, severity, alertType: 'OUT_OF_RANGE', nodeId: null, missionId: 'mission', readingId: null, message: id, createdAt: '2026-12-01T00:00:00Z' })
 const errorHandler = await load('src/api/errorHandler.ts')
+const alertPresentation = await load('src/utils/alertPresentation.ts')
+const alertContent = await load('src/components/AlertContent.tsx', { '../utils/alertPresentation': alertPresentation })
 
 test('TC01-03,14: real URLs, six backend filters, sort, dedup and exact four severities', async () => {
   let request
@@ -100,6 +102,7 @@ test('TC05-06: UI allows only NEW→ACK→RESOLVED, blocks duplicate PATCH, and 
   let resolvePatch; let calls = 0; let shouldFail = true; let refreshed = 0
   const rows = [{ id: 'new', status: 'open', title: 'new', severity: 'high', missionId: 'mission-id', message: 'Mission mission-id ended with status PARTIAL' }, { id: 'ack', status: 'acknowledged', title: 'ack', severity: 'medium' }, { id: 'done', status: 'closed', title: 'done', severity: 'low' }, { id: 'unknown', status: 'unknown', title: 'unknown', severity: 'unknown' }]
   const { AlertsPage } = await load('src/pages/admin/AlertsPage.tsx', {
+    '../../components/AlertContent': alertContent, '../../utils/alertPresentation': alertPresentation,
     react: { ...React, useCallback: fn => fn, useEffect: () => {}, useState: initial => { const i = index++; if (!(i in states)) states[i] = initial; return [states[i], value => { states[i] = typeof value === 'function' ? value(states[i]) : value }] }, useRef: initial => { const i = refIndex++; return refs[i] ?? (refs[i] = { current: initial }) } },
     'react-router-dom': { Link: () => null, useSearchParams: () => [new URLSearchParams(), () => {}] },
     '../../AuthContext': { useAuth: () => ({ user: { role: 'OPERATOR' } }) },
@@ -112,7 +115,7 @@ test('TC05-06: UI allows only NEW→ACK→RESOLVED, blocks duplicate PATCH, and 
   const tree = render()
   const table = walk(tree, element => element.type === ui.Table)[0]
   assert.equal(table.props.headers[1], 'Trang trại'); assert.equal(table.props.headers[2], 'Mission')
-  assert.ok(walk(tree, element => element.type === 'p' && element.props.children === 'Mission Mission thu thập ended with status PARTIAL').length)
+  assert.ok(walk(tree, element => element.type === alertContent.AlertContent && element.props.missionName === 'Mission thu thập').length)
   assert.ok(walk(tree, element => element.type === 'td' && element.props.children === 'Farm 1').length)
   const buttons = walk(tree, element => element.type === ui.Button)
   const acknowledge = buttons.filter(element => element.props.children === 'Xác nhận')
@@ -132,6 +135,7 @@ test('TC08-09: OPERATOR does not call thresholds; ADMIN form rejects blank/inval
   const ui = uiMocks(); let role = 'OPERATOR'; let listCalls = 0; const saves = []
   let state = []; let cursor = 0; let refs = []; let refIndex = 0
   const { ThresholdsPage } = await load('src/pages/admin/ThresholdsPage.tsx', {
+    '../../components/FarmEmailRecipients': { FarmEmailRecipients: () => null },
     react: { ...React, useCallback: fn => fn, useEffect: () => {}, useRef: initial => { const i = refIndex++; return refs[i] ?? (refs[i] = { current: initial }) }, useState: initial => { const i = cursor++; if (!(i in state)) state[i] = initial; return [state[i], value => { state[i] = value }] } },
     '../../AuthContext': { useAuth: () => ({ user: { role } }) }, '../../api/farm-device/farmApi': { farmApi: { list: async () => [] } },
     '../../api/alert/thresholdApi': { thresholdApi: { list: async () => { listCalls++; return [] }, save: async body => { saves.push(body) } } },

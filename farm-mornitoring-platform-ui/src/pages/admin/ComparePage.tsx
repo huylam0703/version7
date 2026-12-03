@@ -6,7 +6,7 @@ import { withReadingLocations } from '../../api/operator/sensorApi'
 import type { SensorNode, SensorReading, SensorType, Zone } from '../../types'
 import { SENSOR_TYPE_LABEL } from '../../types'
 import { Card, Empty, ErrorBox, Input, PageHeader, Select, StatCard } from '../../components/Ui'
-import { formatDate, formatNumber, readingScaleLabel, statsFromValues } from '../../helpers'
+import { formatDate, formatNumber, parseInstant, preferredReadingScale, readingScaleLabel, statsFromValues } from '../../helpers'
 
 export function ComparePage() {
   const [zones, setZones] = useState<Zone[]>([])
@@ -62,7 +62,7 @@ export function ComparePage() {
   }
 
   const scales = [...new Set([...byZone.values()].flat().map(readingScaleLabel))]
-  const currentScale = scales.includes(scale) ? scale : scales[0]
+  const currentScale = scales.includes(scale) ? scale : preferredReadingScale(scales, sensorType)
   const valuesByZone = new Map<string, number[]>()
   const rows = new Map<string, Record<string, string | number>>()
   for (const zoneId of selected) {
@@ -82,7 +82,7 @@ export function ComparePage() {
       rows.set(time, row)
     }
   }
-  const chartData = [...rows.values()].sort((a, b) => Date.parse(String(a.time)) - Date.parse(String(b.time)))
+  const chartData = [...rows.values()].sort((a, b) => parseInstant(String(a.time)) - parseInstant(String(b.time)))
 
   return (
     <div>

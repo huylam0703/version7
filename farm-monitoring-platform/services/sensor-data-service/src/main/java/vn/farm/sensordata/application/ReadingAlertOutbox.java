@@ -52,7 +52,7 @@ public class ReadingAlertOutbox {
     @Transactional
     public SensorReading save(SensorReading reading, boolean valid) {
         SensorReading saved = readings.saveAndFlush(reading);
-        if (!valid || reading.getValueKind() == ReadingValueKind.ADC_RAW) {
+        if (!valid) {
             return saved;
         }
 
@@ -69,7 +69,7 @@ public class ReadingAlertOutbox {
                 new UUID(0, saved.getId()), nodeId, context == null ? null : context.zoneId(),
                 context == null ? null : context.farmId(), context == null ? null : context.missionId(),
                 reading.getSensorType(), reading.getSensorValue(), reading.getUnit(),
-                reading.getMeasuredAt().toInstant(ZoneOffset.UTC));
+                reading.getMeasuredAt().toInstant(ZoneOffset.UTC), reading.getValueKind(), reading.getAdcResolutionBits());
         var event = new Envelope(UUID.randomUUID(), ROUTING_KEY, 1, Instant.now(), "sensor-data-service", payload);
         try {
             jdbc.update("INSERT INTO dbo.reading_alert_outbox (reading_id, event_json) VALUES (?, ?)",
@@ -113,5 +113,6 @@ public class ReadingAlertOutbox {
     private record Envelope(UUID eventId, String eventType, int version, Instant occurredAt, String producer,
                             Payload payload) {}
     private record Payload(UUID readingId, UUID nodeId, UUID zoneId, UUID farmId, UUID missionId,
-                           String sensorCode, double value, String unit, Instant measuredAt) {}
+                           String sensorCode, double value, String unit, Instant measuredAt,
+                           ReadingValueKind valueKind, Integer adcResolutionBits) {}
 }

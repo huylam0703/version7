@@ -12,6 +12,8 @@ import type { AlertItem, AlertStatus } from '../../types'
 import type { AlertListParams } from '../../types/alert'
 import { Button, Card, Empty, ErrorBox, Input, Modal, PageHeader, Select, StatCard, Table, alertBadge } from '../../components/Ui'
 import { formatDate } from '../../helpers'
+import { AlertContent } from '../../components/AlertContent'
+import { alertMissionId } from '../../utils/alertPresentation'
 
 const statusLabels: Record<AlertStatus, string> = { open: 'Chưa xử lý', acknowledged: 'Đã xác nhận', closed: 'Đã xử lý', unknown: 'Không xác định' }
 const severityOptions = { low: 'Thấp', medium: 'Trung bình', high: 'Cao', critical: 'Nghiêm trọng' } as const
@@ -58,10 +60,9 @@ export function AlertsPage() {
   }, [])
   const lookup = usePollingResource('alert-lookups', lookupLoader, 0)
   const names = lookup.data
-  const missionName = (id?: string) => id ? names?.missions.find(mission => mission.id === id)?.name || (lookup.loading ? 'Đang tải tên mission…' : 'Chưa có tên mission') : '—'
-  const message = (item: AlertItem) => item.missionId
-    ? item.message?.split(item.missionId).join(missionName(item.missionId))
-    : item.message
+  const missionName = (id?: string) => id ? names?.missions.find(mission => mission.id.toLowerCase() === id.toLowerCase())?.name || (lookup.loading ? 'Đang tải tên nhiệm vụ…' : 'Chưa tải được tên nhiệm vụ') : '—'
+  const message = (item: AlertItem) => <AlertContent message={item.message} missionId={item.missionId}
+    missionName={missionName(alertMissionId(item.message, item.missionId))} />
   const location = (item: AlertItem) => {
     const node = names?.nodes.find(node => node.id === item.sensorNodeId)
     const mission = names?.missions.find(mission => mission.id === item.missionId)

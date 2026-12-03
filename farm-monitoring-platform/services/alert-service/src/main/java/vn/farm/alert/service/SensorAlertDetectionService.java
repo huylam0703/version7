@@ -47,6 +47,17 @@ public class SensorAlertDetectionService {
             return DetectionResult.unconfigured();
         }
 
+        sensorCode = sensorCode.strip().toUpperCase(java.util.Locale.ROOT);
+        if (sensorCode.equals("TEMPERATURE")) sensorCode = "AIR_TEMP";
+        if (sensorCode.equals("HUMIDITY")) sensorCode = "AIR_HUMIDITY";
+        if ("ADC_RAW".equals(reading.valueKind()) || "ADC_COUNT".equals(reading.unit())) {
+            if (!"ADC_COUNT".equals(reading.unit()) ||
+                    !(sensorCode.equals("SOIL_MOISTURE") || sensorCode.equals("WATER_LEVEL")))
+                return DetectionResult.invalid();
+            // Raw counts must never be compared to physical %/cm thresholds.
+            sensorCode += "_ADC";
+        }
+
         var configured = thresholds.findById(
                 SensorThreshold.key(reading.farmId(), sensorCode));
         if (configured.isEmpty() && reading.farmId() != null) {

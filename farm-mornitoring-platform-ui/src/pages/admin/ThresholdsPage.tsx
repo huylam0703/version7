@@ -4,11 +4,13 @@ import { farmApi } from '../../api/farm-device/farmApi'
 import { thresholdApi } from '../../api/alert/thresholdApi'
 import { getErrorMessage } from '../../api/errorHandler'
 import { usePollingResource } from '../../hooks/usePollingResource'
+import { FarmEmailRecipients } from '../../components/FarmEmailRecipients'
 import type { Threshold } from '../../types/alert'
 import { Button, Card, Empty, ErrorBox, Input, Modal, PageHeader, Select, Table, alertBadge } from '../../components/Ui'
 
 const sensorLabels: Record<Threshold['sensorCode'], string> = {
-  AIR_TEMP: 'Nhiệt độ không khí', AIR_HUMIDITY: 'Độ ẩm không khí', SOIL_MOISTURE: 'Độ ẩm đất', LIGHT: 'Ánh sáng', PH: 'pH', WATER_LEVEL: 'Mực nước',
+  AIR_TEMP: 'Nhiệt độ không khí (°C)', AIR_HUMIDITY: 'Độ ẩm không khí (%)', SOIL_MOISTURE: 'Độ ẩm đất (%)', LIGHT: 'Ánh sáng (lux)', PH: 'pH', WATER_LEVEL: 'Mực nước (cm)',
+  SOIL_MOISTURE_ADC: 'Độ ẩm đất — ADC thô (ADC_COUNT)', WATER_LEVEL_ADC: 'Mực nước — ADC thô (ADC_COUNT)',
 }
 const severityLabels = { LOW: 'Thấp', MEDIUM: 'Trung bình', HIGH: 'Cao', CRITICAL: 'Nghiêm trọng' } as const
 type Form = { id?: string; farmId: string; sensorCode: Threshold['sensorCode']; minValue: string; maxValue: string; severity: Threshold['severity'] }
@@ -58,6 +60,8 @@ export function ThresholdsPage() {
   return <div>
     <PageHeader title="Ngưỡng cảnh báo" description="Cấu hình ngưỡng toàn cục hoặc theo trang trại. Chỉ ADMIN được thay đổi." actions={<Button onClick={() => edit()}>Thêm ngưỡng</Button>} />
     <ErrorBox message={thresholds.error} /><ErrorBox message={farms.error} /><ErrorBox message={error} />
+    <FarmEmailRecipients />
+    <p className="my-3 text-sm text-gray-500">Ngưỡng nhiệt độ: °C; độ ẩm: %; ánh sáng: lux; mực nước vật lý: cm. Nếu bản đo hiển thị ADC, chọn loại “ADC thô” và nhập ngưỡng theo số ADC (12 bit: 0–4095), không dùng ngưỡng %/cm.</p>
     <Card>
       {thresholds.loading ? <p>Đang tải ngưỡng cảnh báo…</p> : !thresholds.error && !thresholds.data?.length ? <Empty text="Chưa có ngưỡng cảnh báo." /> : null}
       {!!thresholds.data?.length && <Table headers={['Trang trại', 'Loại cảm biến', 'Thấp nhất', 'Cao nhất', 'Mức độ', 'Thao tác']}>

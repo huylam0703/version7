@@ -16,6 +16,22 @@ const subscriptions = base + '/push-subscriptions'
 const timeout = 10000
 
 export const notificationApi = {
+  emailPreference: async (signal?: AbortSignal) =>
+    (await axiosClient.get<{ enabled: boolean }>(base + '/email-preference', { signal, timeout })).data,
+  setEmailPreference: async (enabled: boolean) =>
+    (await axiosClient.put<{ enabled: boolean }>(base + '/email-preference', { enabled }, { timeout })).data,
+  emailDeliveries: async (signal?: AbortSignal) =>
+    (await axiosClient.get<{ id: string; subject: string; status: string; attempts: number; lastError: string | null }[]>(base + '/email-deliveries', { signal, timeout })).data,
+  retryEmail: async (id: string) => {
+    await axiosClient.post(base + `/email-deliveries/${encodeURIComponent(id)}/retry`, undefined, { timeout })
+  },
+  farmRecipients: async (farmId: string, signal?: AbortSignal) =>
+    (await axiosClient.get<string[]>(base + `/farms/${encodeURIComponent(farmId)}/recipients`, { signal, timeout })).data,
+  assignFarmRecipient: async (farmId: string, userId: string, enabled: boolean) => {
+    const url = base + `/farms/${encodeURIComponent(farmId)}/recipients/${encodeURIComponent(userId)}`
+    if (enabled) await axiosClient.put(url, undefined, { timeout })
+    else await axiosClient.delete(url, { timeout })
+  },
   testAuth: async () =>
     (await axiosClient.get<NotificationAuthResponse>(base + '/test-auth', { timeout })).data,
   list: async (signal?: AbortSignal) =>

@@ -26,6 +26,7 @@ public static class DependencyInjectionExtension
         services.AddScoped<IPushSubscriptionStore, PushSubscriptionStore>();
 
         services.AddHttpClient();
+        services.AddScoped<NotificationEmailComposer>();
         services.AddScoped<INotificationRecipients, NotificationRecipients>();
         services.AddScoped<INotificationEventStore, NotificationEventStore>();
         services.AddScoped(_ => new NotificationDeliveryOptions(

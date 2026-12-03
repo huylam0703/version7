@@ -36,6 +36,35 @@ class SensorAlertDetectionServiceTest {
         assertThat(detection.detect(reading(null, 41)).status()).isEqualTo(ALERT);
     }
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({
+        "AIR_TEMP,26.4,20,21,°C", "AIR_HUMIDITY,75.5,35,40,%", "LIGHT,4000,5000,30000,lux",
+        "SOIL_MOISTURE,90,30,80,%", "WATER_LEVEL,4,1,3,cm"
+    })
+    void detectsEveryPhysicalSensorUsingItsFarmThreshold(String code, double value, double min, double max, String unit) {
+        when(thresholds.findById(SensorThreshold.key(farmId, code))).thenReturn(Optional.of(
+                new SensorThresholdService.ThresholdValues(min, max, AlertSeverity.MEDIUM)));
+        var result = detection.detect(new ReadingsSyncedPayload(UUID.randomUUID(), UUID.randomUUID(), null,
+                null, null, UUID.randomUUID(), value, Instant.now(), farmId, code, unit, "PHYSICAL", null));
+        assertThat(result.status()).isEqualTo(ALERT);
+        assertThat(result.sensorCode()).isEqualTo(code);
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"SOIL_MOISTURE", "WATER_LEVEL"})
+    void rawCountsUseOnlyExplicitAdcThresholds(String code) {
+        when(thresholds.findById(SensorThreshold.key(farmId, code))).thenReturn(Optional.of(
+                new SensorThresholdService.ThresholdValues(1, 3, AlertSeverity.HIGH)));
+        var reading = new ReadingsSyncedPayload(UUID.randomUUID(), UUID.randomUUID(), null, null, null,
+                UUID.randomUUID(), 1021d, Instant.now(), farmId, code, "ADC_COUNT", "ADC_RAW", 12);
+        assertThat(detection.detect(reading).status()).isEqualTo(
+                SensorAlertDetectionService.DetectionResult.Status.UNCONFIGURED);
+        when(thresholds.findById(SensorThreshold.key(farmId, code + "_ADC"))).thenReturn(Optional.of(
+                new SensorThresholdService.ThresholdValues(0, 1000, AlertSeverity.HIGH)));
+        assertThat(detection.detect(reading).status()).isEqualTo(ALERT);
+        assertThat(detection.detect(reading).sensorCode()).isEqualTo(code + "_ADC");
+    }
+
     private void configure(UUID farm, double min, double max, AlertSeverity severity) {
         String id = SensorThreshold.key(farm, "AIR_TEMP");
         var threshold = new SensorThresholdService.ThresholdValues(min, max, severity);

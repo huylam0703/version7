@@ -9,6 +9,10 @@ import {
   checkPushSupport, disablePush, enablePush, getPushState, subscribeToPushState,
 } from '../../pushNotifications'
 import { CreateNotificationModal } from './CreateNotificationModal'
+import { EmailNotificationSettings } from '../../components/EmailNotificationSettings'
+import { AlertContent, NotificationAlertTitle } from '../../components/AlertContent'
+import { useAlertMissionNames } from '../../hooks/useAlertMissionNames'
+import { alertMissionId } from '../../utils/alertPresentation'
 
 function NotificationType({ type }: { type: string }) {
   switch (type.trim().toUpperCase()) {
@@ -85,6 +89,7 @@ export function NotificationsPage() {
   const { inbox, unread, sessionActive, pending, actionError, success, refresh, change, create } =
     useOutletContext<NotificationsState>()
   const [createOpen, setCreateOpen] = useState(false)
+  const missionNames = useAlertMissionNames(inbox.value ?? [], user?.userId ?? '')
   const isAdmin = user?.role === 'ADMIN'
   const hasUnread = unread.value !== null ? unread.value > 0 : inbox.value?.some((item) => !item.isRead)
 
@@ -94,6 +99,7 @@ export function NotificationsPage() {
 
   return (
     <div>
+      <EmailNotificationSettings key={user.userId} />
       <NotificationHeader userId={user.userId}>
         {isAdmin && <Button onClick={() => setCreateOpen(true)}>Tạo thông báo</Button>}
         <Button disabled={pending || !hasUnread} onClick={() => void change('read-all')}>
@@ -121,11 +127,12 @@ export function NotificationsPage() {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0 flex-1 break-words">
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="font-medium">{item.title}</p>
+                  <NotificationAlertTitle title={item.title} />
                   <NotificationType type={item.type} />
                   {!item.isRead && <Badge color="green">Chưa đọc</Badge>}
                 </div>
-                <p className="whitespace-pre-wrap text-sm text-gray-500">{item.message}</p>
+                <p className="whitespace-pre-wrap text-sm text-gray-500"><AlertContent message={item.message}
+                  missionName={missionNames[(alertMissionId(item.message) ?? '').toLowerCase()]} /></p>
                 <p className="mt-1 text-xs text-gray-400">{formatDate(item.createdAt)}</p>
               </div>
               <div className="flex gap-2">

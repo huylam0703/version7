@@ -70,6 +70,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {
+        "farm.alert.notify-each-reading=false",
         "spring.datasource.url=jdbc:h2:mem:alert_task9;MODE=MSSQLServer;DB_CLOSE_DELAY=-1",
         "spring.datasource.username=sa",
         "spring.datasource.password=",
@@ -358,6 +359,70 @@ class AlertApiIntegrationTests {
         readings.handleReadingsSynced(reading(nodeId, 47.0));
         assertEquals(2, repository.count());
         assertEquals(2, outbox.count());
+    }
+
+    @Test
+    void escalatesAndRemindsWithoutCreatingAnotherActiveAlert() {
+        UUID nodeId = UUID.randomUUID();
+        readings.handleReadingsSynced(reading(nodeId, 36.0));
+        assertEquals(1, outbox.count());
+        readings.handleReadingsSynced(reading(nodeId, 37.0));
+        assertEquals(1, outbox.count());
+        readings.handleReadingsSynced(reading(nodeId, 60.0));
+        assertEquals(1, repository.count());
+        assertEquals(2, outbox.count());
+        var alert = repository.findAll().getFirst();
+        assertEquals(AlertSeverity.CRITICAL, alert.getSeverity());
+        alert.setLastNotifiedAt(Instant.now().minusSeconds(3600));
+        repository.saveAndFlush(alert);
+        var reminderReading = reading(nodeId, 61.0);
+        readings.handleReadingsSynced(reminderReading);
+        assertEquals(3, outbox.count());
+        readings.handleReadingsSynced(reminderReading);
+        assertEquals(3, outbox.count());
+        assertEquals(1, repository.count());
+    }
+
+    @Test
+    void doesNotAggregateAlertsAcrossFarmAssignments() {
+        UUID nodeId = UUID.randomUUID();
+        for (int i = 0; i < 2; i++) {
+            var source = reading(nodeId, 45.0);
+            var p = source.payload();
+            var scoped = new ReadingsSyncedPayload(p.readingId(), p.nodeId(), p.zoneId(), p.typeId(),
+                    p.channelId(), p.missionId(), p.value(), p.measuredAt(), UUID.randomUUID(), p.sensorCode(), p.unit());
+            readings.handleReadingsSynced(new EventEnvelope<>(source.eventId(), source.eventType(), 1,
+                    source.occurredAt(), "sensor-data-service", "", scoped));
+        }
+        assertEquals(2, repository.count());
+        assertEquals(2, outbox.count());
+    }
+
+    @Test
+    void sendsEachDistinctReadingAcrossAndWithinMissionsButNotRedeliveries() {
+        org.springframework.test.util.ReflectionTestUtils.setField(alertService, "notifyEachReading", true);
+        try {
+            UUID nodeId = UUID.randomUUID();
+            UUID farmId = UUID.randomUUID();
+            UUID missionId = UUID.randomUUID();
+            for (int i = 0; i < 3; i++) {
+                var source = reading(nodeId, 45.0 + i);
+                var p = source.payload();
+                var scoped = new ReadingsSyncedPayload(p.readingId(), p.nodeId(), p.zoneId(), p.typeId(),
+                        p.channelId(), i == 2 ? UUID.randomUUID() : missionId, p.value(), p.measuredAt(),
+                        farmId, p.sensorCode(), p.unit());
+                var event = new EventEnvelope<>(source.eventId(), source.eventType(), 1,
+                        source.occurredAt(), "sensor-data-service", "", scoped);
+                readings.handleReadingsSynced(event);
+                readings.handleReadingsSynced(event);
+            }
+            assertEquals(3, repository.count());
+            assertEquals(3, outbox.count());
+            assertTrue(repository.findAll().stream().allMatch(a -> a.getMessage().contains("Mission:")
+                    && a.getMessage().contains("Reading:")));
+        } finally {
+            org.springframework.test.util.ReflectionTestUtils.setField(alertService, "notifyEachReading", false);
+        }
     }
 
     private static EventEnvelope<ReadingsSyncedPayload> reading(UUID nodeId, double temperature) {

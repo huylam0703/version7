@@ -36,6 +36,12 @@ public class SensorThresholdController {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "Threshold requires finite min <= max");
         }
+        if (request.sensorCode().endsWith("_ADC") && (request.minValue() < 0
+                || request.maxValue() > Integer.MAX_VALUE
+                || request.minValue() != Math.rint(request.minValue())
+                || request.maxValue() != Math.rint(request.maxValue()))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "ADC thresholds require nonnegative integer counts");
+        }
 
         return thresholdService.save(
                 request.farmId(),
@@ -48,7 +54,7 @@ public class SensorThresholdController {
 
     public record ThresholdRequest(
             UUID farmId,
-            @NotNull @Pattern(regexp = "AIR_TEMP|AIR_HUMIDITY|SOIL_MOISTURE|LIGHT|PH|WATER_LEVEL")
+            @NotNull @Pattern(regexp = "AIR_TEMP|AIR_HUMIDITY|SOIL_MOISTURE|LIGHT|PH|WATER_LEVEL|SOIL_MOISTURE_ADC|WATER_LEVEL_ADC")
             String sensorCode,
             @NotNull Double minValue,
             @NotNull Double maxValue,

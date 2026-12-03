@@ -12,7 +12,7 @@ async function load(file, imports = {}, globals = {}) {
   const context = vm.createContext({ AbortController, ...globals })
   const module = new vm.SourceTextModule(code, { context })
   await module.link(async id => {
-    const values = id in imports ? imports[id] : await import(id)
+    const values = id in imports ? imports[id] : id.endsWith('/helpers') ? await load('src/helpers.ts') : await import(id)
     return new vm.SyntheticModule(Object.keys(values), function () {
       for (const key of Object.keys(values)) this.setExport(key, values[key])
     }, { context })

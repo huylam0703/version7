@@ -14,5 +14,6 @@ public record AlertCreatedPayload(
         UUID zoneId,
         UUID missionId,
         Double triggerValue,
-        Instant triggeredAt
+        Instant triggeredAt,
+        UUID farmId
 ) {}

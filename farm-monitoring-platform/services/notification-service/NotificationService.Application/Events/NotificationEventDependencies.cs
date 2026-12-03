@@ -7,16 +7,20 @@ public class NotificationEvent(Guid eventId, string eventType, string notificati
     public string NotificationType { get; } = notificationType;
     public string Title { get; } = title;
     public string Message { get; } = message;
+    public Guid? FarmId { get; init; }
+    public Guid? MissionId { get; init; }
 }
 public class NotificationRecipient
 {
     public Guid UserId { get; init; }
     public string? Email { get; init; }
+    public string? Role { get; init; }
+    public bool EmailEnabled { get; init; } = true;
 }
 
 public interface INotificationRecipients
 {
-    Task<IReadOnlyList<NotificationRecipient>> GetAsync(CancellationToken cancellationToken);
+    Task<IReadOnlyList<NotificationRecipient>> GetAsync(Guid? farmId, CancellationToken cancellationToken);
 }
 
 public interface INotificationEventStore

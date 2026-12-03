@@ -50,6 +50,9 @@ public interface AlertRepository
             Collection<AlertStatus> statuses
     );
 
+    List<Alert> findByNodeIdAndSensorCodeAndAlertTypeAndStatusIn(
+            UUID nodeId, String sensorCode, String alertType, Collection<AlertStatus> statuses);
+
     interface AlertSummaryCount {
         AlertStatus getStatus();
         AlertSeverity getSeverity();

@@ -38,6 +38,7 @@ export function SensorMonitorPage() {
   }, signal), [farmId, zoneId, type])
   // Do not require reading location metadata: legacy rows are joined to filtered nodes by ID/UID.
   const readingLoader = useCallback((signal: AbortSignal) => sensorApi.latest({
+    includeInvalid: true,
     sensorType: type || undefined,
   }, signal), [type])
   const nodeResource = usePollingResource(JSON.stringify([farmId, zoneId, type]), nodeLoader, 5000)

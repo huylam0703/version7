@@ -5,6 +5,10 @@ import { getErrorMessage } from '../../api/errorHandler'
 import type { Farm, Zone } from '../../types'
 import { Button, Card, Empty, ErrorBox, Input, Modal, PageHeader, Select, Table } from '../../components/Ui'
 import { FarmZoneMap } from '../../components/FarmZoneMap'
+import { ZoneSensors } from '../../components/ZoneSensors'
+import { listAll } from '../../api/pagination'
+import type { SensorNodeDto } from '../../types/sensor'
+import { groupZoneSensors } from '../../utils/zoneSensors'
 import { areaInHectares, boundaryCenter, defaultFarmMapCenter, isCoordinate, isValidBoundary, namedBoundary, readBoundary, zoneBoundaryError, type Coordinates } from '../../utils/farmZoneGeometry'
 
 type FarmZones = { id: string; farm: Farm | null; zones: Zone[] }
@@ -32,9 +36,18 @@ export function ZonesPage() {
   const [drawing, setDrawing] = useState(false)
   const [context, setContext] = useState<FarmZones | null>(null)
   const [contextError, setContextError] = useState('')
+  const [sensors, setSensors] = useState<{ query: string; nodes: SensorNodeDto[]; error: string } | null>(null)
 
   const query = JSON.stringify([farmId, revision])
   const loading = completedQuery !== query
+
+  useEffect(() => {
+    const controller = new AbortController()
+    listAll<SensorNodeDto>('/v1/nodes', { farmId: farmId || undefined }, controller.signal)
+      .then(nodes => { if (!controller.signal.aborted) setSensors({ query, nodes, error: '' }) })
+      .catch(e => { if (!controller.signal.aborted) setSensors({ query, nodes: [], error: getErrorMessage(e) }) })
+    return () => controller.abort()
+  }, [farmId, query])
 
   useEffect(() => {
     let current = true
@@ -143,19 +156,29 @@ export function ZonesPage() {
 
   const activeResults = results?.id === farmId ? results : null
   const zones = activeResults?.zones ?? []
+  const activeSensors = sensors?.query === query ? sensors : null
+  const sensorsByZone = groupZoneSensors(zones, activeSensors?.nodes ?? [])
+  const sensorList = (zone: Zone) => <ZoneSensors nodes={sensorsByZone.get(zone.id) ?? []} loading={!activeSensors} error={activeSensors?.error} />
   const listFarm = activeResults?.farm
   const listOutline = listFarm ? namedBoundary(listFarm) : undefined
   const zoneOutlines = zones.flatMap(zone => {
     const item = namedBoundary(zone)
-    return item ? [item] : []
+    return item ? [{ ...item, popup: <div><p className="mb-2 font-semibold">{zone.name}</p>{sensorList(zone)}</div> }] : []
   })
   const points = [listFarm, ...zones].flatMap(item =>
     item && item.latitude != null && item.longitude != null && isCoordinate(item.latitude, item.longitude)
-      ? [{ id: item.id, lat: item.latitude, lng: item.longitude, popup: item.name }]
+      ? [{ id: item.id, lat: item.latitude, lng: item.longitude, popup: <div><p className="mb-2 font-semibold">{item.name}</p>{'farmId' in item && sensorList(item as Zone)}</div> }]
       : [],
   )
+  const sensorPoints = zones.flatMap(zone => (sensorsByZone.get(zone.id) ?? []).flatMap(node =>
+    node.lat != null && node.lng != null && isCoordinate(node.lat, node.lng)
+      ? [{ id: `sensor:${node.nodeId}`, lat: node.lat, lng: node.lng, kind: 'node' as const, label: node.name,
+        popup: <div><p className="mb-2 font-semibold">{zone.name}</p><ZoneSensors nodes={[node]} /></div> }]
+      : [],
+  ))
 
   const mapCenter: Coordinates = points.length ? [points[0].lat, points[0].lng] :
+    sensorPoints.length ? [sensorPoints[0].lat, sensorPoints[0].lng] :
     listOutline?.polygon ? (isValidBoundary(listOutline.polygon) ? boundaryCenter(listOutline.polygon) : defaultFarmMapCenter) :
       defaultFarmMapCenter
 
@@ -167,6 +190,7 @@ export function ZonesPage() {
         actions={<Button onClick={() => openForm()} disabled={editLoading || saving}>Tạo phân khu</Button>}
       />
       <ErrorBox message={error} />
+      <ErrorBox message={activeSensors?.error ? `Không tải được cảm biến: ${activeSensors.error}` : ''} />
       <div className="mb-4 max-w-xs">
         <Select label="Trang trại" value={farmId} onChange={e => setFarmId(e.target.value)}>
           <option value="">Tất cả trang trại</option>
@@ -176,7 +200,7 @@ export function ZonesPage() {
       {listFarm && !isValidBoundary(listOutline?.polygon) && (
         <p className="mb-3 text-sm text-amber-800">Thêm ranh giới ở trang Quản lý trang trại trước khi vẽ phân khu.</p>
       )}
-      {activeResults && (listOutline || points.length > 0 || zoneOutlines.length > 0) && (
+      {activeResults && (listOutline || points.length > 0 || zoneOutlines.length > 0 || sensorPoints.length > 0) && (
         <FarmZoneMap
           key={farmId}
           center={mapCenter}
@@ -184,10 +208,11 @@ export function ZonesPage() {
           fitPoints
           farm={listOutline}
           zones={zoneOutlines}
-          points={points}
+          points={[...points, ...sensorPoints]}
         />
       )}
       <Card className="mt-4">
+        <p className="mb-3 text-xs text-gray-500">Ghim xanh dương: tâm phân khu. Chấm xanh lá: vị trí cảm biến. Bấm vào phân khu hoặc cảm biến để xem chi tiết; cảm biến thiếu tọa độ chỉ hiển thị trong bảng.</p>
         {loading ? (
           <p className="py-4 text-center">Đang tải phân khu...</p>
         ) : error && !activeResults ? (
@@ -204,7 +229,7 @@ export function ZonesPage() {
                 <td className="px-3 py-2">{zone.farmName || zone.farmId}</td>
                 <td className="px-3 py-2">{zone.cropType || '—'}</td>
                 <td className="px-3 py-2">{zoneArea(zone)}</td>
-                <td className="px-3 py-2">{zone.sensorCount ?? '—'}</td>
+                <td className="px-3 py-2">{sensorList(zone)}</td>
                 <td className="px-3 py-2">{zone.isActive === false ? 'Ngừng hoạt động' : 'Đang hoạt động'}</td>
                 <td className="space-x-2 px-3 py-2">
                   <button className="text-brand disabled:opacity-50" disabled={editLoading || saving} onClick={() => openEdit(zone.id)}>Chỉnh sửa</button>

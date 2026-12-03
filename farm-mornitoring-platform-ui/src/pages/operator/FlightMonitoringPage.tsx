@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
+import { parseInstant } from '../../helpers'
 import { getErrorMessage, missionApi } from '../../api'
 import { telemetryApi } from '../../api/operator/telemetryApi'
 import { farmApi } from '../../api/farm-device/farmApi'
+import { uavApi } from '../../api/farm-device/uavApi'
 import { sensorNodeApi } from '../../api/farm-device/sensorNodeApi'
 import { zoneApi } from '../../api/farm-device/zoneApi'
 import type { Mission } from '../../types'
@@ -23,10 +25,6 @@ const flightStatusLabel: Record<string, string> = {
   CANCELLED: 'Đã hủy',
 }
 
-function formatNumber(value: number | null | undefined, suffix = '') {
-  return value == null || !Number.isFinite(value) ? 'Chưa có dữ liệu' : `${value.toFixed(2)}${suffix}`
-}
-
 export function FlightMonitoringPage() {
   const [missions, setMissions] = useState<Mission[]>([])
   const [selectedId, setSelectedId] = useState('')
@@ -34,6 +32,7 @@ export function FlightMonitoringPage() {
   const [telemetry, setTelemetry] = useState<Record<string, FlightTelemetry>>({})
   const [telemetryErrors, setTelemetryErrors] = useState<Record<string, string>>({})
   const [farmData, setFarmData] = useState<Record<string, Awaited<ReturnType<typeof farmApi.get>>>>({})
+  const [uavData, setUavData] = useState<Record<string, Awaited<ReturnType<typeof uavApi.get>>>>({})
   const [zoneData, setZoneData] = useState<Record<string, Awaited<ReturnType<typeof zoneApi.list>>>>({})
   const [nodeData, setNodeData] = useState<Record<string, Awaited<ReturnType<typeof sensorNodeApi.list>>>>({})
   const [filter, setFilter] = useState('')
@@ -78,7 +77,7 @@ export function FlightMonitoringPage() {
             if (disposed) return
             setTelemetry(current => {
               const previous = current[mission.id]
-              if (previous && new Date(previous.timestamp).getTime() > new Date(snapshot.timestamp).getTime()) return current
+              if (previous && parseInstant(previous.timestamp) > parseInstant(snapshot.timestamp)) return current
               return { ...current, [mission.id]: snapshot }
             })
             setTelemetryErrors(current => { const next = { ...current }; delete next[mission.id]; return next })
@@ -98,7 +97,8 @@ export function FlightMonitoringPage() {
   useEffect(() => {
     if (!selectedId) return
     const current = details[selectedId]
-    if (current) return
+    if (current && (!current.farmId || (farmData[current.farmId] && zoneData[current.farmId] && nodeData[current.farmId]))
+      && (!current.uavId || uavData[current.uavId])) return
     let disposed = false
     const loadDetail = async () => {
       try {
@@ -106,15 +106,17 @@ export function FlightMonitoringPage() {
         if (disposed) return
         setDetails(value => ({ ...value, [selectedId]: detail }))
         if (detail.farmId) {
-          const [farm, zones, nodes] = await Promise.all([
+          const [farm, zones, nodes, uav] = await Promise.allSettled([
             farmApi.get(detail.farmId),
             zoneApi.list(detail.farmId),
             sensorNodeApi.list({ farmId: detail.farmId, pageSize: 100 }),
+            detail.uavId ? uavApi.get(detail.uavId) : Promise.resolve(null),
           ])
           if (!disposed) {
-            setFarmData(value => ({ ...value, [detail.farmId!]: farm }))
-            setZoneData(value => ({ ...value, [detail.farmId!]: zones }))
-            setNodeData(value => ({ ...value, [detail.farmId!]: nodes }))
+            if (farm.status === 'fulfilled') setFarmData(value => ({ ...value, [detail.farmId!]: farm.value }))
+            if (zones.status === 'fulfilled') setZoneData(value => ({ ...value, [detail.farmId!]: zones.value }))
+            if (nodes.status === 'fulfilled') setNodeData(value => ({ ...value, [detail.farmId!]: nodes.value }))
+            if (uav.status === 'fulfilled' && uav.value && detail.uavId) setUavData(value => ({ ...value, [detail.uavId!]: uav.value! }))
           }
         }
       } catch (cause) {
@@ -123,12 +125,19 @@ export function FlightMonitoringPage() {
     }
     void loadDetail()
     return () => { disposed = true }
-  }, [details, selectedId])
+  }, [selectedId])
 
   const filteredMissions = missions.filter(item => !filter || item.status === filter)
-  const selectedMission = details[selectedId] || missions.find(item => item.id === selectedId)
+  const listedMission = missions.find(item => item.id === selectedId)
+  const detailMission = details[selectedId]
+  const selectedMission = detailMission ? { ...listedMission, ...detailMission,
+    status: listedMission?.status ?? detailMission.status,
+    uavName: listedMission?.uavName || detailMission.uavName,
+    farmName: listedMission?.farmName || detailMission.farmName } : listedMission
   const selectedTelemetry = selectedId ? telemetry[selectedId] : undefined
   const farm = selectedMission?.farmId ? farmData[selectedMission.farmId] : undefined
+  const selectedUavName = selectedMission?.uavName || (selectedMission?.uavId ? uavData[selectedMission.uavId]?.name : undefined) || 'Chưa tải được tên UAV'
+  const selectedFarmName = selectedMission?.farmName || farm?.name || 'Chưa tải được tên trang trại'
   const selectedFarmId = selectedMission?.farmId
   const zones = useMemo(() => selectedFarmId ? zoneData[selectedFarmId] || [] : [], [selectedFarmId, zoneData])
   const nodes = useMemo(() => selectedFarmId ? nodeData[selectedFarmId]?.items || [] : [], [selectedFarmId, nodeData])
@@ -154,7 +163,7 @@ export function FlightMonitoringPage() {
       lng: selectedTelemetry.longitude,
       heading: selectedTelemetry.headingDeg,
       kind: 'uav' as const,
-      label: selectedMission?.uavName || selectedMission?.uavId || 'UAV',
+      label: selectedUavName,
       status: selectedTelemetry.flightStatus,
       timestamp: selectedTelemetry.timestamp,
       popup: `UAV · ${flightStatusLabel[selectedTelemetry.flightStatus] || selectedTelemetry.flightStatus}`,
@@ -163,7 +172,7 @@ export function FlightMonitoringPage() {
       lat: waypointPoints[0].lat,
       lng: waypointPoints[0].lng,
       kind: 'uav' as const,
-      label: selectedMission?.uavName || selectedMission?.uavId || 'UAV',
+      label: selectedUavName,
       status: 'Chờ Telemetry',
       popup: 'UAV · Đang chờ vị trí Telemetry đầu tiên (điểm Home)',
     }] : []
@@ -187,10 +196,10 @@ export function FlightMonitoringPage() {
       : waypointPoints[0] ? [waypointPoints[0].lat, waypointPoints[0].lng] as [number, number]
         : [10.76, 106.66] as [number, number]
     return { points: allPoints, path: waypointPoints.map(point => [point.lat, point.lng] as [number, number]), completedPath, remainingPath, polygons: boundaryPolygons, center }
-  }, [farm, nodes, selectedMission, selectedTelemetry, zones])
+  }, [farm, nodes, selectedMission, selectedTelemetry, selectedUavName, zones])
 
   const runningCount = missions.filter(item => activeStatuses.has(item.status)).length
-  const telemetryCount = Object.keys(telemetry).length
+  const telemetryCount = missions.filter(item => activeStatuses.has(item.status) && telemetry[item.id]).length
 
   return (
     <div>
@@ -222,8 +231,8 @@ export function FlightMonitoringPage() {
               const snapshot = telemetry[item.id]
               return <button key={item.id} type="button" onClick={() => setSelectedId(item.id)} className={`w-full rounded-xl border p-3 text-left ${selectedId === item.id ? 'border-brand bg-brand-soft' : 'border-line'}`}>
                 <div className="flex items-center justify-between gap-2"><span className="font-medium">{item.name}</span>{missionBadge(item.status)}</div>
-                <p className="mt-1 text-xs text-muted">{item.uavName || item.uavId || 'Chưa có UAV'}</p>
-                <p className="text-xs text-muted">{snapshot ? flightStatusLabel[snapshot.flightStatus] || snapshot.flightStatus : telemetryErrors[item.id] ? 'Chưa có Telemetry' : 'Đang tải Telemetry…'}</p>
+                <p className="mt-1 text-xs text-muted">{item.uavName || (item.uavId ? uavData[item.uavId]?.name : undefined) || 'Chưa có tên UAV'}</p>
+                {activeStatuses.has(item.status) && <p className="text-xs text-muted">{snapshot ? flightStatusLabel[snapshot.flightStatus] || snapshot.flightStatus : telemetryErrors[item.id] ? 'Chưa có Telemetry' : 'Đang tải Telemetry…'}</p>}
               </button>
             })}
           </div>
@@ -232,17 +241,11 @@ export function FlightMonitoringPage() {
           {loading ? <Card>Đang tải Mission…</Card> : !selectedMission ? <Card><Empty text="Chọn Mission để theo dõi." /></Card> : <>
             <Card className="grid gap-3 sm:grid-cols-4">
               <div><p className="text-xs text-muted">Mission</p><p className="font-medium">{selectedMission.name}</p></div>
-              <div><p className="text-xs text-muted">UAV / Farm</p><p className="font-medium">{selectedMission.uavName || selectedMission.uavId || '—'} · {selectedMission.farmName || selectedMission.farmId || '—'}</p></div>
-              <div><p className="text-xs text-muted">Flight Status</p><p className="font-medium">{selectedTelemetry ? flightStatusLabel[selectedTelemetry.flightStatus] || selectedTelemetry.flightStatus : 'Chưa có Telemetry'}</p></div>
+              <div><p className="text-xs text-muted">UAV</p><p className="font-medium">{selectedUavName}</p></div>
+              <div><p className="text-xs text-muted">Trang trại</p><p className="font-medium">{selectedFarmName}</p></div>
               <div><p className="text-xs text-muted">Waypoint</p><p className="font-medium">{selectedTelemetry?.currentWaypointSeq ?? '—'} → {selectedTelemetry?.targetWaypointSeq ?? '—'}</p></div>
             </Card>
             <MapView center={mapModel.center} points={mapModel.points} polygons={mapModel.polygons} path={mapModel.path} completedPath={mapModel.completedPath} remainingPath={mapModel.remainingPath} height={560} />
-            <Card className="grid gap-3 sm:grid-cols-4">
-              <div><p className="text-xs text-muted">Latitude / Longitude</p><p className="font-medium">{selectedTelemetry ? `${formatNumber(selectedTelemetry.latitude)}, ${formatNumber(selectedTelemetry.longitude)}` : 'Chưa có dữ liệu'}</p></div>
-              <div><p className="text-xs text-muted">Độ cao / Tốc độ</p><p className="font-medium">{selectedTelemetry ? `${formatNumber(selectedTelemetry.altitudeM, ' m')} / ${formatNumber(selectedTelemetry.speedMps, ' m/s')}` : 'Chưa có dữ liệu'}</p></div>
-              <div><p className="text-xs text-muted">Hướng / Pin</p><p className="font-medium">{selectedTelemetry ? `${formatNumber(selectedTelemetry.headingDeg, '°')} / ${formatNumber(selectedTelemetry.batteryPercent, '%')}` : 'Chưa có dữ liệu'}</p></div>
-              <div><p className="text-xs text-muted">Cập nhật gần nhất</p><p className="font-medium">{selectedTelemetry ? new Date(selectedTelemetry.timestamp).toLocaleString('vi-VN') : 'Chưa có dữ liệu'}</p></div>
-            </Card>
           </>}
         </div>
       </div>

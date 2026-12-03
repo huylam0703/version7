@@ -60,7 +60,7 @@ public class SensorDataClient {
             String nodeId, String sensorType, Double sensorValue,
             String measuredAt, String collectedAt, Double latitude, Double longitude,
             String unit, String valueKind, Integer adcResolutionBits,
-            UUID missionId, UUID executionId
+            UUID missionId, UUID executionId, UUID farmId
     ) {
         private static SyncReading from(SensorReadingRequest reading) {
             return new SyncReading(
@@ -69,7 +69,7 @@ public class SensorDataClient {
                     reading.collectedAt().toInstant(ZoneOffset.UTC).toString(),
                     reading.latitude(), reading.longitude(), reading.unit(),
                     reading.valueKind(), reading.adcResolutionBits(),
-                    reading.missionId(), reading.executionId()
+                    reading.missionId(), reading.executionId(), reading.farmId()
             );
         }
     }

@@ -1,4 +1,5 @@
 import type { SensorNode, SensorReading, SensorType } from '../types'
+import { parseInstant } from '../helpers'
 
 /** Latest API has no channel identifier: its identity is node + sensor type. */
 export function groupLatestSensorReadings(
@@ -17,8 +18,8 @@ export function groupLatestSensorReadings(
     if (!nodeId) continue
     const byType = grouped.get(nodeId) ?? new Map<SensorType, SensorReading>()
     const previous = byType.get(reading.sensorType)
-    const time = Date.parse(reading.recordedAt)
-    const previousTime = previous ? Date.parse(previous.recordedAt) : NaN
+    const time = parseInstant(reading.recordedAt)
+    const previousTime = previous ? parseInstant(previous.recordedAt) : NaN
     const timestamp = Number.isFinite(time) ? time : -Infinity
     const previousTimestamp = Number.isFinite(previousTime) ? previousTime : -Infinity
     if (!previous || timestamp > previousTimestamp ||

@@ -9,6 +9,7 @@ export function SensorNodeReadings({ readings }: { readings: SensorReading[] }) 
     {readings.map(reading => (
       <div key={reading.sensorType}>
         <p className="text-sm text-gray-500">{SENSOR_TYPE_LABEL[reading.sensorType]}</p>
+        {reading.validationStatus === 'INVALID' && <p className="text-sm font-semibold text-red-600">Không hợp lệ (INVALID) — không sử dụng số đo này</p>}
         <p className="text-2xl font-semibold">{formatNumber(reading.value)} <span className="text-sm text-gray-500">{readingScaleLabel(reading)}</span></p>
         <p className="text-xs text-gray-400">Thời điểm đo {formatDate(reading.recordedAt)}</p>
       </div>
