@@ -8,7 +8,7 @@ import { withReadingLocations } from '../../api/operator/sensorApi'
 import type { Farm, SensorNode, SensorReading, SensorType, Zone } from '../../types'
 import { SENSOR_TYPE_LABEL } from '../../types'
 import { Button, Card, Empty, ErrorBox, Input, PageHeader, Select, StatCard, Table } from '../../components/Ui'
-import { downloadCsv, formatCsvDate, formatDate, formatNumber, preferredReadingScale, readingScaleLabel, statsFromValues } from '../../helpers'
+import { downloadCsv, formatCsvDate, formatDate, formatNumber, preferredReadingScale, readingScaleLabel, readingQualityClass, statsFromValues } from '../../helpers'
 
 export function SensorHistoryPage() {
   const [farms, setFarms] = useState<Farm[]>([])
@@ -139,7 +139,7 @@ export function SensorHistoryPage() {
                 <tr key={r.id}>
                   <td className="px-3 py-2">{formatDate(r.recordedAt)}</td>
                   <td className="px-3 py-2">{r.value} {readingScaleLabel(r)}</td>
-                  <td className={`px-3 py-2 ${r.validationStatus === 'INVALID' ? 'font-semibold text-red-600' : ''}`}>{r.validationStatus === 'INVALID' ? 'Không hợp lệ (INVALID)' : r.validationStatus === 'VALID' ? 'Hợp lệ (VALID)' : 'Chưa rõ'}</td>
+                  <td className="px-3 py-2"><span className={readingQualityClass(r.validationStatus)}>{r.validationStatus === 'INVALID' || r.validationStatus === 'VALID' ? r.validationStatus : 'Chưa xác định'}</span></td>
                   <td className="px-3 py-2">{(r.zoneId && (zonesById.get(r.zoneId) ?? r.zoneId)) || '—'}</td>
                 </tr>
               ))}

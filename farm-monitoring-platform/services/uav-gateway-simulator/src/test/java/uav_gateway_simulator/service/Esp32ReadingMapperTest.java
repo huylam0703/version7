@@ -107,6 +107,47 @@ class Esp32ReadingMapperTest {
         );
     }
 
+    @Test
+    void prefersNodeCalibratedValuesWithoutDuplicatingRawReadings() {
+        var data = objectMapper.readTree("""
+                {"waterLevelRaw":2537,"soilMoistureRaw":2431,"waterLevel":3.87,"soilMoisture":38.45}
+                """);
+        var readings = mapper.map(missionId, executionId, nodeId, data, waypoint);
+        assertEquals(2, readings.size());
+        assertReading(readings.get(0), "WATER_LEVEL", 3.87, "cm", "PHYSICAL", null);
+        assertReading(readings.get(1), "SOIL_MOISTURE", 38.45, "%", "PHYSICAL", null);
+    }
+
+    @Test
+    void supportsPhysicalOnlyAndZeroMeasurements() {
+        var data = objectMapper.readTree("""
+                {"waterLevel":0,"soilMoisture":0}
+                """);
+        var readings = mapper.map(missionId, executionId, nodeId, data, waypoint);
+        assertEquals(2, readings.size());
+        assertReading(readings.get(0), "WATER_LEVEL", 0, "cm", "PHYSICAL", null);
+        assertReading(readings.get(1), "SOIL_MOISTURE", 0, "%", "PHYSICAL", null);
+    }
+
+    @Test
+    void fallsBackIndependentlyForOlderNodeFields() {
+        var data = objectMapper.readTree("""
+                {"waterLevel":null,"waterLevelRaw":1234,"soilMoisture":38.45,"soilMoistureRaw":2431}
+                """);
+        var readings = mapper.map(missionId, executionId, nodeId, data, waypoint);
+        assertReading(readings.get(0), "WATER_LEVEL", 1234, "ADC_COUNT", "ADC_RAW", 12);
+        assertReading(readings.get(1), "SOIL_MOISTURE", 38.45, "%", "PHYSICAL", null);
+    }
+
+    @Test
+    void rejectsMalformedPhysicalValueInsteadOfSilentlySubstitutingRawAdc() {
+        var data = objectMapper.readTree("""
+                {"waterLevel":"bad","waterLevelRaw":2537}
+                """);
+        assertThrows(IllegalArgumentException.class,
+                () -> mapper.map(missionId, executionId, nodeId, data, waypoint));
+    }
+
     // TC03: Zero lux is a valid reading
     @Test
     void shouldAcceptZeroLightValue() {

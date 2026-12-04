@@ -75,19 +75,22 @@ public class Esp32ReadingMapper {
                 measuredAt, collectedAt, waypoint
         );
 
-        // NODE_2 - Raw water level
+        // Prefer the calibrated value supplied by the node. Never relabel raw ADC as cm/%.
+        boolean hasWaterLevel = data.has("waterLevel") && !data.get("waterLevel").isNull();
         addReading(
                 readings, missionId, executionId, nodeId, data,
-                "waterLevelRaw", "WATER_LEVEL",
-                ADC_COUNT, ADC_RAW, ADC_RESOLUTION_BITS,
+                hasWaterLevel ? "waterLevel" : "waterLevelRaw", "WATER_LEVEL",
+                hasWaterLevel ? "cm" : ADC_COUNT, hasWaterLevel ? PHYSICAL : ADC_RAW,
+                hasWaterLevel ? null : ADC_RESOLUTION_BITS,
                 measuredAt, collectedAt, waypoint
         );
 
-        // NODE_2 - Raw soil moisture
+        boolean hasSoilMoisture = data.has("soilMoisture") && !data.get("soilMoisture").isNull();
         addReading(
                 readings, missionId, executionId, nodeId, data,
-                "soilMoistureRaw", "SOIL_MOISTURE",
-                ADC_COUNT, ADC_RAW, ADC_RESOLUTION_BITS,
+                hasSoilMoisture ? "soilMoisture" : "soilMoistureRaw", "SOIL_MOISTURE",
+                hasSoilMoisture ? "%" : ADC_COUNT, hasSoilMoisture ? PHYSICAL : ADC_RAW,
+                hasSoilMoisture ? null : ADC_RESOLUTION_BITS,
                 measuredAt, collectedAt, waypoint
         );
 

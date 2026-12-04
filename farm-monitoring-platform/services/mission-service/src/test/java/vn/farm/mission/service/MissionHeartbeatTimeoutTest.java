@@ -9,6 +9,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import vn.farm.core.FarmEvents;
 import vn.farm.mission.entity.*;
+import vn.farm.mission.enums.MissionExecutionStatus;
+import vn.farm.mission.enums.MissionStatus;
 import vn.farm.mission.outbox.MissionOutboxService;
 import vn.farm.mission.repository.*;
 

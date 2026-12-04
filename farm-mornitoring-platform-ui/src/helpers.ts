@@ -82,6 +82,13 @@ export function preferredReadingScale(scales: string[], sensorType: string) {
   return scales.includes(units[sensorType]) ? units[sensorType] : scales.at(-1)
 }
 
+export function readingQualityClass(status?: string) {
+  const base = 'inline-flex rounded-md border px-2 py-0.5 text-xs font-semibold '
+  return base + (status === 'VALID' ? 'border-green-300 bg-green-50 text-green-700'
+    : status === 'INVALID' ? 'border-red-300 bg-red-50 text-red-700'
+    : 'border-stone-300 bg-stone-50 text-stone-600')
+}
+
 export function readingScaleLabel({ unit, valueKind, adcResolutionBits }: ReadingScale) {
   if (valueKind === 'ADC_RAW' || unit === 'ADC_COUNT') return `ADC${adcResolutionBits ? ` (${adcResolutionBits} bit)` : ''}`
   return normalizeReadingUnit(unit) || 'Chưa rõ đơn vị'

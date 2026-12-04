@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 import org.hibernate.annotations.Nationalized;
+import vn.farm.mission.enums.MissionStatus;
 import vn.farm.starter.jpa.AuditableEntity;
 
 import java.time.Instant;

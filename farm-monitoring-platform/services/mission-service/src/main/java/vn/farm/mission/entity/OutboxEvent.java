@@ -3,6 +3,7 @@ package vn.farm.mission.entity;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
+import vn.farm.mission.enums.OutboxStatus;
 
 import java.time.Instant;
 import java.util.UUID;

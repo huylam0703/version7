@@ -4,7 +4,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
-import vn.farm.mission.entity.NodeResultStatus;
+import vn.farm.mission.enums.NodeResultStatus;
 
 import java.time.Instant;
 import java.util.UUID;

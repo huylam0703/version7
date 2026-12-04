@@ -8,6 +8,8 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.farm.contracts.events.missionstatuschanged.MissionStatusChangedPayload;
 import vn.farm.core.FarmEvents;
 import vn.farm.mission.entity.*;
+import vn.farm.mission.enums.MissionExecutionStatus;
+import vn.farm.mission.enums.MissionStatus;
 import vn.farm.mission.outbox.MissionOutboxService;
 import vn.farm.mission.repository.MissionExecutionRepository;
 import vn.farm.mission.repository.MissionRepository;

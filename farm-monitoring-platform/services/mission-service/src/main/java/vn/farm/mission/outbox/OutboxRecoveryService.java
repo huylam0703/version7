@@ -4,7 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.farm.mission.entity.OutboxEvent;
-import vn.farm.mission.entity.OutboxStatus;
+import vn.farm.mission.enums.OutboxStatus;
 import vn.farm.mission.repository.OutboxEventRepository;
 
 import java.time.Instant;

@@ -8,7 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import vn.farm.mission.entity.Mission;
-import vn.farm.mission.entity.MissionStatus;
+import vn.farm.mission.enums.MissionStatus;
 
 import java.util.List;
 import java.util.Optional;

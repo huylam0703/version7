@@ -5,7 +5,7 @@ import { readingApi } from '../api/sensor-data/readingApi'
 import { usePollingResource } from '../hooks/usePollingResource'
 import type { Mission, MissionResult, SensorNode } from '../types'
 import { Button, Card, Empty, ErrorBox, Input, Select, Table } from './Ui'
-import { formatDate, readingScaleLabel } from '../helpers'
+import { formatDate, readingScaleLabel, readingQualityClass } from '../helpers'
 
 export function MissionReadingsPanel({ mission, results, nodes }: {
   mission: Mission; results: MissionResult[]; nodes: SensorNode[]
@@ -90,7 +90,7 @@ export function MissionReadingsPanel({ mission, results, nodes }: {
             <td className="px-3 py-2">{typeof row.sensorValue === 'number' && Number.isFinite(row.sensorValue) ? row.sensorValue : '—'}</td>
             <td className="px-3 py-2">{readingScaleLabel({ unit: row.unit ?? undefined, valueKind: row.valueKind ?? undefined, adcResolutionBits: row.adcResolutionBits ?? undefined })}</td>
             <td className="px-3 py-2">{formatDate(row.measuredAt)}</td>
-            <td className="px-3 py-2">{row.validationStatus || '—'}</td>
+            <td className="px-3 py-2"><span className={readingQualityClass(row.validationStatus)} title="Đánh giá theo ngưỡng cảnh báo hiện tại; chưa xác định nếu chưa có ngưỡng phù hợp.">{row.validationStatus === 'VALID' || row.validationStatus === 'INVALID' ? row.validationStatus : 'Chưa xác định'}</span></td>
           </tr>)}
         </Table>}
       <div className="flex items-center gap-3">

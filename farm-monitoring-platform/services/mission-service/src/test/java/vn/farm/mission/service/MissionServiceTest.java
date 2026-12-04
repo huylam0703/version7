@@ -11,7 +11,7 @@ import vn.farm.mission.config.SimulatorProperties;
 import vn.farm.mission.dto.response.MissionDetailResponse;
 import vn.farm.mission.entity.Mission;
 import vn.farm.mission.entity.MissionExecution;
-import vn.farm.mission.entity.MissionStatus;
+import vn.farm.mission.enums.MissionStatus;
 import vn.farm.mission.mapper.MissionMapper;
 import vn.farm.mission.outbox.MissionOutboxService;
 import vn.farm.mission.repository.*;

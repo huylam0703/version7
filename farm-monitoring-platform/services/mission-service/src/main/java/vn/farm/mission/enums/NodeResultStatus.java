@@ -1,4 +1,4 @@
-package vn.farm.mission.entity;
+package vn.farm.mission.enums;
 
 public enum NodeResultStatus {
     SUCCESS,

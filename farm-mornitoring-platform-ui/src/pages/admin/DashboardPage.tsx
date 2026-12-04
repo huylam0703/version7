@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts'
 import { farmApi } from '../../api/farm-device/farmApi'
-import { dashboardApi, type ChartSeries } from '../../api/dashboardApi'
+import { dashboardApi, dashboardSensors, type ChartSeries } from '../../api/dashboardApi'
 import { alertApi } from '../../api/alert/alertApi'
 import { missionApi } from '../../api/operator/missionApi'
 import { getErrorMessage } from '../../api/errorHandler'
@@ -50,10 +50,10 @@ function SensorChart({ title, state, color }: { title: string; state: Load<Chart
     <h3 className="mb-3 font-medium">{title}{state.data?.unit ? ` (${state.data.unit})` : ''}</h3>
     <ErrorBox message={state.error} />
     {state.loading ? <p className="text-sm text-muted">Đang tải biểu đồ…</p> : null}
-    {!state.loading && !state.error && !state.data?.points.length ? <Empty text="Chưa có dữ liệu cảm biến." /> : null}
+    {!state.loading && !state.error && !state.data?.points.length ? <Empty text={state.data?.emptyMessage ?? 'Chưa có dữ liệu cảm biến.'} /> : null}
     {!state.loading && !state.error && state.data?.points.length ? <div className="h-48"><ResponsiveContainer>
       <LineChart data={state.data.points}><XAxis dataKey="time" hide /><YAxis /><Tooltip labelFormatter={(value) => formatDate(String(value))} />
-        <Line type="monotone" dataKey="value" name={title} stroke={color} strokeWidth={2} dot={false} connectNulls={false} />
+        <Line type="monotone" dataKey="value" name={title} unit={` ${state.data.unit ?? ''}`} stroke={color} strokeWidth={2} dot={state.data.points.length === 1} connectNulls={false} />
       </LineChart>
     </ResponsiveContainer></div> : null}
   </>
@@ -69,7 +69,7 @@ export function DashboardPage() {
   const [lastCollection, setLastCollection] = useState<Load<string | null>>(initial)
   const [alerts, setAlerts] = useState<Load<AlertItem[]>>(initial)
   const [missions, setMissions] = useState<Load<Mission[]>>(initial)
-  const [charts, setCharts] = useState<Load<ChartSeries>[]>([initial(), initial(), initial()])
+  const [charts, setCharts] = useState<Load<ChartSeries>[]>(() => dashboardSensors.map(() => initial()))
   const alertMissionNames = useAlertMissionNames(alerts.data ?? [], farmId)
 
   useEffect(() => {
@@ -100,10 +100,10 @@ export function DashboardPage() {
   useEffect(() => {
     const controller = new AbortController()
     let live = true
-    setCharts([initial(), initial(), initial()])
+    setCharts(dashboardSensors.map(() => initial()))
     dashboardApi.charts(farmId || undefined, range, controller.signal).then((results) => {
       if (live) setCharts(results.map((result) => result.error ? failed(result.error) : result.data ? succeeded(result.data) : failed(new Error('Biểu đồ không có dữ liệu'))))
-    }).catch((error: unknown) => { if (live) setCharts([failed(error), failed(error), failed(error)]) })
+    }).catch((error: unknown) => { if (live) setCharts(dashboardSensors.map(() => failed(error))) })
     return () => { live = false; controller.abort() }
   }, [farmId, range])
 
@@ -134,7 +134,9 @@ export function DashboardPage() {
       <StatCard label="Thu thập dữ liệu gần nhất" value={lastCollection.loading ? 'Đang tải…' : lastCollection.error ? '—' : lastCollection.data ? formatDate(lastCollection.data) : 'Chưa có dữ liệu thu thập'} />
     </div>
     <div className="mt-6 grid gap-4 xl:grid-cols-3">
-      <Card className="xl:col-span-2"><SensorChart title="Nhiệt độ không khí" state={charts[0]} color="#c45c26" /></Card>
+      {dashboardSensors.map((sensor, index) => <Card key={sensor.code}>
+        <SensorChart title={sensor.title} state={charts[index]} color={sensor.color} />
+      </Card>)}
       <Card><h3 className="mb-3 font-medium">Trạng thái nút cảm biến</h3>
         {farm.loading ? <p className="text-sm text-muted">Đang tải…</p> : null}
         {!farm.loading && !farm.error && !nodes?.total ? <Empty text="Chưa có nút cảm biến." /> : null}
@@ -142,8 +144,6 @@ export function DashboardPage() {
           <Pie data={distribution} dataKey="value" nameKey="name" innerRadius={40} outerRadius={70}>{distribution.map((item, index) => <Cell key={item.name} fill={PIE_COLORS[index]} />)}</Pie><Tooltip />
         </PieChart></ResponsiveContainer></div><div className="flex flex-wrap gap-2 text-xs text-muted">{distribution.map((item, index) => <span key={item.name} style={{ color: PIE_COLORS[index] }}>{item.name}: {item.value}</span>)}</div></> : null}
       </Card>
-      <Card><SensorChart title="Độ ẩm đất" state={charts[1]} color="#1d4ed8" /></Card>
-      <Card><SensorChart title="Độ ẩm không khí" state={charts[2]} color="#b45309" /></Card>
     </div>
     <div className="mt-6 grid gap-4 lg:grid-cols-2">
       <Card><h3 className="mb-3 font-medium">Cảnh báo gần đây</h3><ErrorBox message={alerts.error} />

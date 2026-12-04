@@ -5,8 +5,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import vn.farm.mission.entity.MissionExecutionStatus;
-import vn.farm.mission.entity.MissionStatus;
+import vn.farm.mission.enums.MissionExecutionStatus;
+import vn.farm.mission.enums.MissionStatus;
 import vn.farm.mission.repository.MissionExecutionRepository;
 import vn.farm.mission.service.MissionService;
 

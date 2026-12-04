@@ -263,6 +263,35 @@ class AlertApiIntegrationTests {
 
     @ParameterizedTest
     @ValueSource(strings = {"ADMIN", "OPERATOR"})
+    void adminAndOperatorCanReadThresholds(String role) throws Exception {
+        mvc.perform(get("/api/v1/alert/thresholds").contextPath("/api/v1/alert")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(role)))
+                .andExpect(status().isOk());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"OPERATOR", "USER", "SERVICE"})
+    void nonAdminCannotChangeThresholds(String role) throws Exception {
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/v1/alert/thresholds")
+                        .contextPath("/api/v1/alert")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(role))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"sensorCode":"WATER_LEVEL","minValue":2,"maxValue":5,"severity":"MEDIUM"}
+                                """))
+                .andExpect(status().isForbidden());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"USER", "SERVICE"})
+    void otherRolesCannotReadThresholds(String role) throws Exception {
+        mvc.perform(get("/api/v1/alert/thresholds").contextPath("/api/v1/alert")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(role)))
+                .andExpect(status().isForbidden());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ADMIN", "OPERATOR"})
     void createsQueriesAndUpdatesAlertsInDatabase(String role) throws Exception {
         UUID nodeId = UUID.randomUUID();
         createAlert(nodeId, role);

@@ -6,7 +6,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import vn.farm.core.EventEnvelope;
 import vn.farm.mission.entity.OutboxEvent;
-import vn.farm.mission.entity.OutboxStatus;
+import vn.farm.mission.enums.OutboxStatus;
 import vn.farm.mission.repository.OutboxEventRepository;
 
 import java.time.OffsetDateTime;

@@ -8,8 +8,8 @@ import vn.farm.mission.dto.request.MissionHeartbeatRequest;
 import vn.farm.mission.dto.response.MissionHeartbeatResponse;
 import vn.farm.mission.entity.Mission;
 import vn.farm.mission.entity.MissionExecution;
-import vn.farm.mission.entity.MissionExecutionStatus;
-import vn.farm.mission.entity.MissionStatus;
+import vn.farm.mission.enums.MissionExecutionStatus;
+import vn.farm.mission.enums.MissionStatus;
 import vn.farm.mission.repository.MissionExecutionRepository;
 
 import java.time.Instant;

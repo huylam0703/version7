@@ -2,6 +2,7 @@ import axiosClient from '../axiosClient'
 import { listAll } from '../pagination'
 import { sensorNodeApi } from '../farm-device/sensorNodeApi'
 import { normalizeReadingUnit, parseInstant, vietnamDateBoundary } from '../../helpers'
+import { assessReadingQuality } from '../sensor-data/readingQuality'
 
 import type {
   SensorNodeDto,
@@ -98,7 +99,8 @@ async function loadReadings(
     : []
   const pages = await Promise.all([primary, legacy])
 
-  return pages.flat().flatMap((reading) => {
+  const assessed = await assessReadingQuality(pages.flat(), signal)
+  return assessed.flatMap((reading) => {
     // Malformed/null rows must never become a fabricated zero or crash the monitor.
     if (!reading || !reading.nodeId) return []
     const type = toSensorType(reading.sensorType)

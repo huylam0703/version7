@@ -16,6 +16,9 @@ import vn.farm.mission.dto.event.MissionReadyPayload;
 import vn.farm.mission.dto.request.*;
 import vn.farm.mission.dto.response.*;
 import vn.farm.mission.entity.*;
+import vn.farm.mission.enums.MissionExecutionStatus;
+import vn.farm.mission.enums.MissionStatus;
+import vn.farm.mission.enums.NodeResultStatus;
 import vn.farm.mission.mapper.MissionMapper;
 import vn.farm.mission.outbox.MissionOutboxService;
 import vn.farm.mission.repository.*;
@@ -31,7 +34,7 @@ import java.time.ZoneOffset;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import org.springframework.beans.factory.annotation.Value;
+
 import vn.farm.mission.config.SimulatorProperties;
 
 @Service

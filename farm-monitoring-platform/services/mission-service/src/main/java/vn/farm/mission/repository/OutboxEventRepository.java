@@ -4,7 +4,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 import vn.farm.mission.entity.OutboxEvent;
-import vn.farm.mission.entity.OutboxStatus;
+import vn.farm.mission.enums.OutboxStatus;
 
 import java.time.Instant;
 import java.util.List;

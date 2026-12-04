@@ -2,7 +2,7 @@ package vn.farm.mission.dto.response;
 
 import lombok.*;
 import lombok.experimental.FieldDefaults;
-import vn.farm.mission.entity.MissionStatus;
+import vn.farm.mission.enums.MissionStatus;
 
 import java.time.Instant;
 import java.util.List;

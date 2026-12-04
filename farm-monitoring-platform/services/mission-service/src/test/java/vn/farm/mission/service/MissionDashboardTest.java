@@ -11,7 +11,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import vn.farm.mission.entity.Mission;
-import vn.farm.mission.entity.MissionStatus;
+import vn.farm.mission.enums.MissionStatus;
 import vn.farm.mission.mapper.MissionMapper;
 import vn.farm.mission.repository.MissionRepository;
 

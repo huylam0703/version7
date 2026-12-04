@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.*;
 import vn.farm.core.api.ApiResponse;
 import vn.farm.mission.dto.request.*;
 import vn.farm.mission.dto.response.*;
-import vn.farm.mission.entity.MissionStatus;
+import vn.farm.mission.enums.MissionStatus;
 import vn.farm.mission.service.MissionService;
 
 import java.util.List;

@@ -10,6 +10,8 @@ import vn.farm.core.BusinessException;
 import vn.farm.mission.dto.request.MissionAckRequest;
 import vn.farm.mission.dto.response.MissionAckResponse;
 import vn.farm.mission.entity.*;
+import vn.farm.mission.enums.MissionExecutionStatus;
+import vn.farm.mission.enums.MissionStatus;
 import vn.farm.mission.repository.MissionExecutionRepository;
 
 import java.time.Instant;

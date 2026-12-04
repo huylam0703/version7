@@ -25,6 +25,7 @@ public class SensorThresholdController {
     private final SensorThresholdService thresholdService;
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'OPERATOR')")
     public List<SensorThreshold> list() {
         return thresholds.findAll();
     }

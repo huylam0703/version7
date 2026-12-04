@@ -6,7 +6,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import vn.farm.mission.entity.MissionExecution;
-import vn.farm.mission.entity.MissionExecutionStatus;
+import vn.farm.mission.enums.MissionExecutionStatus;
 import vn.farm.mission.repository.MissionExecutionRepository;
 
 import java.util.List;

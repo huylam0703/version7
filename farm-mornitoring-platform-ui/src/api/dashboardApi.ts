@@ -6,7 +6,15 @@ import { sensorCodes } from './operator/sensorApi'
 import type { TimePoint } from '../types/reading'
 import { normalizeReadingUnit, parseInstant } from '../helpers'
 
-export type ChartSeries = { points: { time: string; value: number }[]; unit: string | null }
+export type ChartSeries = { points: { time: string; value: number }[]; unit: string | null; emptyMessage?: string }
+
+export const dashboardSensors = [
+  { code: sensorCodes.airTemperature, title: 'Nhiệt độ không khí', unit: '°C', color: '#c45c26' },
+  { code: sensorCodes.soilMoisture, title: 'Độ ẩm đất', unit: '%', color: '#15803d' },
+  { code: sensorCodes.airHumidity, title: 'Độ ẩm không khí', unit: '%', color: '#1d4ed8' },
+  { code: sensorCodes.waterLevel, title: 'Mực nước', unit: 'cm', color: '#0891b2' },
+  { code: sensorCodes.lightIntensity, title: 'Cường độ ánh sáng', unit: 'lux', color: '#b45309' },
+] as const
 
 export const dashboardApi = {
   farmSummary: (farmId?: string, signal?: AbortSignal) => farmApi.summary(farmId, signal),
@@ -22,12 +30,12 @@ export const dashboardApi = {
     const from = new Date(now - days * 86400000).toISOString()
     const to = new Date(now).toISOString()
     const interval = range === '30d' ? 'DAY' : 'HOUR'
-    const codes = [sensorCodes.airTemperature, sensorCodes.soilMoisture, sensorCodes.airHumidity]
+    const codes = dashboardSensors.map(sensor => sensor.code)
     const results = await Promise.allSettled(codes.map((sensorType) =>
       readingApi.timeSeries({ farmId, sensorType, from, to, interval, validationStatus: 'VALID' }, signal)))
     return results.map((result, index) => {
       if (result.status === 'rejected') return { error: result.reason, data: null }
-      const expectedUnit = index === 0 ? '°C' : '%'
+      const expectedUnit = dashboardSensors[index].unit
       const rows: TimePoint[] = result.value.filter((point) => point.sensorType === codes[index]
         && (point.valueKind === 'PHYSICAL' || point.valueKind === 'CONVERTED')
         && normalizeReadingUnit(point.unit) === expectedUnit && Number.isFinite(parseInstant(point.bucketStart)))
@@ -44,6 +52,8 @@ export const dashboardApi = {
       }
       const data: ChartSeries = {
         unit: expectedUnit,
+        emptyMessage: buckets.size === 0 && result.value.some(point => point.sensorType === codes[index] && point.valueKind === 'ADC_RAW')
+          ? `Dữ liệu hiện có chưa được quy đổi sang ${expectedUnit}.` : undefined,
         points: [...buckets].sort(([a], [b]) => a - b)
           .map(([time, bucket]) => ({ time: new Date(time).toISOString(), value: bucket.sum / bucket.count })),
       }

@@ -8,7 +8,7 @@ import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Service;
 import vn.farm.core.FarmEvents;
 import vn.farm.mission.entity.OutboxEvent;
-import vn.farm.mission.entity.OutboxStatus;
+import vn.farm.mission.enums.OutboxStatus;
 import vn.farm.mission.repository.OutboxEventRepository;
 
 import java.nio.charset.StandardCharsets;
