@@ -71,6 +71,7 @@ function NotificationHeader({ userId, children }: { userId: string; children: Re
           {needsVerification && (
             <Button variant="outline" disabled={pending} onClick={() => void changePush(true)}>Tắt thông báo đẩy</Button>
           )}
+
           {children}
         </div>
       } />

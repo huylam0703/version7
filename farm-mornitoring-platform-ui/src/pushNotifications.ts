@@ -25,6 +25,7 @@ function browserSupported() {
 const configured = Object.values(firebaseOptions).every(Boolean) && Boolean(vapidKey)
 
 function pushUnavailableReason() {
+  if (window.location.origin !== 'https://fieldline.online') return 'Chỉ bật thông báo đẩy tại https://fieldline.online. Domain triển khai cũ không còn được hỗ trợ.'
   if (!browserSupported()) return 'Thông báo đẩy cần trình duyệt hỗ trợ và kết nối bảo mật.'
   if (!configured) return 'Cấu hình Firebase cho thông báo đẩy chưa đầy đủ.'
   return ''
@@ -37,10 +38,31 @@ async function getPushMessaging() {
   if (!(await sdk.isSupported())) {
     throw new PushError('Trình duyệt này không hỗ trợ thông báo đẩy Firebase.')
   }
+  // Apply fixes to existing push registrations without requiring users to re-enable push.
+  const serviceWorkerRegistration = await navigator.serviceWorker.register(
+    '/firebase-messaging-sw.js?v=20261204-domain1',
+    { scope: firebaseScope + '/', updateViaCache: 'none' },
+  )
+  if (!serviceWorkerRegistration.active) {
+    await new Promise<void>((resolve, reject) => {
+      const worker = serviceWorkerRegistration.installing ?? serviceWorkerRegistration.waiting
+      if (!worker) { reject(new PushError('Service worker chưa sẵn sàng. Vui lòng tải lại trang.')); return }
+      const finish = () => {
+        if (worker.state === 'activated') { cleanup(); resolve() }
+        else if (worker.state === 'redundant') { cleanup(); reject(new PushError('Không thể kích hoạt thông báo đẩy.')) }
+      }
+      const timer = window.setTimeout(() => {
+        cleanup(); reject(new PushError('Khởi tạo thông báo đẩy quá thời gian. Vui lòng thử lại.'))
+      }, 15000)
+      const cleanup = () => { window.clearTimeout(timer); worker.removeEventListener('statechange', finish) }
+      worker.addEventListener('statechange', finish)
+      finish()
+    })
+  }
   const { getApps, initializeApp } = await import('firebase/app')
   const app = getApps().find((item) => item.name === 'notification-push') ??
     initializeApp(firebaseOptions, 'notification-push')
-  return { messaging: sdk.getMessaging(app), getToken: sdk.getToken, deleteToken: sdk.deleteToken }
+  return { messaging: sdk.getMessaging(app), getToken: sdk.getToken, deleteToken: sdk.deleteToken, serviceWorkerRegistration }
 }
 
 export async function checkPushSupport() {
@@ -157,7 +179,7 @@ export function enablePush(userId: string, requestPermission = true) {
     let previous: ReturnType<typeof readSubscription> = null
     try {
       checkSession()
-      const { messaging, getToken } = await getPushMessaging()
+      const { messaging, getToken, serviceWorkerRegistration } = await getPushMessaging()
       const permissionResult = await Promise.race([permission, interrupted])
       checkSession()
       if (permissionResult !== 'granted') {
@@ -166,10 +188,9 @@ export function enablePush(userId: string, requestPermission = true) {
       if (requestPermission) await revokeOtherAccount(userId)
       checkSession()
       previous = readSubscription()
-      if (requestPermission && previous?.userId === userId && !previous.status) return
-      if (!requestPermission && (previous?.userId !== userId || previous.status)) return
+      if (!requestPermission && (previous?.userId !== userId || previous.status === 'inactive')) return
       requestedToken = true
-      const token = await getToken(messaging, { vapidKey }).catch(() => {
+      const token = await getToken(messaging, { vapidKey, serviceWorkerRegistration }).catch(() => {
         throw new PushError('Không thể lấy mã đăng ký thông báo đẩy từ trình duyệt.')
       })
       checkSession()

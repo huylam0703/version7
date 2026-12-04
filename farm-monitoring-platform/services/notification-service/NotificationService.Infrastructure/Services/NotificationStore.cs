@@ -1,11 +1,12 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using NotificationService.Domain.Entities;
 using NotificationService.Domain.Interfaces;
 using NotificationService.Infrastructure.Data;
 
 namespace NotificationService.Infrastructure.Services;
 
-internal sealed class NotificationStore(NotificationDbContext database) : INotificationStore
+internal sealed class NotificationStore(NotificationDbContext database, IConfiguration configuration) : INotificationStore
 {
     public async Task<IReadOnlyList<Notification>> GetByUserIdAsync(
         Guid userId,
@@ -33,6 +34,18 @@ internal sealed class NotificationStore(NotificationDbContext database) : INotif
         CancellationToken cancellationToken = default)
     {
         database.Notifications.Add(notification);
+        if (configuration.GetValue("Push:Enabled", false))
+        {
+            var subscriptions = await database.PushSubscriptions
+                .Where(s => s.UserId == notification.UserId)
+                .Select(s => s.Id).ToListAsync(cancellationToken);
+            database.PushDeliveries.AddRange(subscriptions.Select(id => new PushDelivery
+            {
+                NotificationId = notification.Id,
+                SubscriptionId = id
+            }));
+        }
+        // Persist the inbox entry and its push jobs in one transaction.
         await database.SaveChangesAsync(cancellationToken);
         return notification.Id;
     }

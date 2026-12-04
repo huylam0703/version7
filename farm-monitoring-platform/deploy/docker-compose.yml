@@ -125,6 +125,7 @@ services:
       UserAuth__ClientId: notification-service
       UserAuth__ClientSecret: ${NOTIFICATION_AUTH_CLIENT_SECRET:-}
       Push__Enabled: ${NOTIFICATION_PUSH_ENABLED:-false}
+      Push__AllowedOrigin: https://fieldline.online
       Push__ProjectId: ${VITE_FIREBASE_PROJECT_ID:-}
       Email__Enabled: ${NOTIFICATION_EMAIL_ENABLED:-false}
       Email__Host: ${NOTIFICATION_SMTP_HOST:-}

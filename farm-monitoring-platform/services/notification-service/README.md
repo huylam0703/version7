@@ -6,6 +6,13 @@ OpenAPI trong Development tại `/openapi/v1.json`.
 
 ## Web push qua Firebase
 
+Triển khai hiện chỉ nhận đăng ký push có HTTP `Origin: https://fieldline.online`
+(`Push:AllowedOrigin` trong Compose). Frontend cũng chặn đăng ký trên localhost
+và các tunnel cũ. Khi bấm popup, service worker mở domain công khai này.
+Firebase Authentication Authorized domains không dùng để chuyển hay xóa token FCM.
+Các token lịch sử hiện không lưu origin, nên không tự xóa token cũ theo domain khi
+chưa có cách phân biệt; đặt lại toàn bộ đăng ký cần thông báo cho người dùng đăng ký lại.
+
 - Trong Firebase, đăng ký Web App, bật Cloud Messaging API và lấy khóa VAPID công khai
   trong phần Web Push certificates. Điền các biến `VITE_FIREBASE_*` trong
   [deploy/.env.example](../../deploy/.env.example). Khi chạy Vite trực tiếp, đặt
@@ -36,8 +43,10 @@ services:
   khi bấm vào. Nội dung chi tiết nằm trong hộp thư đã xác thực. Thử thêm thao
   tác **Disable push** và đăng xuất trên một trình duyệt.
 
-Push áp dụng cho thông báo tạo từ sự kiện RabbitMQ. API tạo thông báo thủ công
-tiếp tục tạo mục trong hộp thư web. Worker lưu kết quả gửi trong `PushDeliveries`,
+Push áp dụng cho cả thông báo từ sự kiện RabbitMQ và API tạo thông báo thủ công.
+Khi Push được bật, API lưu thông báo và các job gửi đến trình duyệt đã đăng ký của
+đúng người nhận trong cùng một giao dịch. Không có trình duyệt đăng ký thì chỉ lưu
+hộp thư web. Không tự gửi email hay phát lại thông báo cũ. Worker lưu kết quả trong `PushDeliveries`,
 thử lại lỗi tạm thời và xóa đăng ký khi FCM trả về `Unregistered`.
 
 ## API web

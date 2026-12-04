@@ -35,7 +35,7 @@ function serviceWorker(windows = []) {
 
 const validPush = { data: { json: () => ({ data: { notificationId, message: 'private content' } }) } }
 
-test('refreshes a visible page without displaying a system notification', async () => {
+test('refreshes a visible page and also displays a system notification', async () => {
   const messages = []
   const worker = serviceWorker([{
     visibilityState: 'visible',
@@ -43,7 +43,7 @@ test('refreshes a visible page without displaying a system notification', async 
   }])
   await worker.fire('push', validPush)
   assert.deepEqual(messages, ['notifications-changed'])
-  assert.equal(worker.shown.length, 0)
+  assert.equal(worker.shown.length, 1)
 })
 
 test('displays a generic notification with a stable tag when the page is hidden or closed', async () => {
@@ -70,7 +70,7 @@ test('ignores missing, malformed and unrelated push payloads', async () => {
 })
 
 test('opens the inbox or focuses its existing tab on click', async () => {
-  const url = origin + '/notifications'
+  const url = 'https://fieldline.online/notifications'
   let closed = 0
   let focused = 0
   const click = { notification: { close: () => { closed++ } } }
@@ -83,4 +83,14 @@ test('opens the inbox or focuses its existing tab on click', async () => {
   assert.equal(focused, 1)
   assert.equal(closed, 2)
   assert.deepEqual(existing.opened, [])
+})
+
+test('a notification from an old origin cannot open or focus the old domain', async () => {
+  let focusedOldDomain = false
+  const worker = serviceWorker([{ url: origin + '/notifications', focus: async () => { focusedOldDomain = true } }])
+  await worker.fire('push', validPush)
+  assert.equal(worker.shown[0].data.url, 'https://fieldline.online/notifications')
+  await worker.fire('notificationclick', { notification: { close() {} } })
+  assert.equal(focusedOldDomain, false)
+  assert.deepEqual(worker.opened, ['https://fieldline.online/notifications'])
 })

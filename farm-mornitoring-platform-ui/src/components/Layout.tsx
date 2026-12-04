@@ -27,7 +27,7 @@ import {
 import { homePathByRole, useAuth } from '../AuthContext'
 import type { User, UserRole } from '../types/auth'
 import { formatDate } from '../helpers'
-import { enablePush, pushEnabled } from '../pushNotifications'
+import { enablePush, getPushState } from '../pushNotifications'
 import { Button, ErrorBox } from './Ui'
 import { useNotifications } from './useNotifications'
 
@@ -83,7 +83,14 @@ function AuthenticatedLayout({ user, logout }: { user: User; logout: () => Promi
   const userId = user.userId
 
   useEffect(() => {
-    if (pushEnabled(userId)) void enablePush(userId, false).catch(() => {})
+    const refreshPush = () => {
+      if (getPushState(userId) !== 'off' && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        void enablePush(userId, false).catch(() => {})
+      }
+    }
+    refreshPush()
+    window.addEventListener('online', refreshPush)
+    return () => window.removeEventListener('online', refreshPush)
   }, [userId])
 
   const items = useMemo(

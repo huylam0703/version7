@@ -219,7 +219,7 @@ async function stop(app) {
   await exited;
 }
 async function api(app, route, method = 'GET', token = jwt(), body) {
-  const headers = token ? { Authorization: `Bearer ${token}` } : {};
+  const headers = { Origin: 'https://fieldline.online', ...(token ? { Authorization: `Bearer ${token}` } : {}) };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   return fetch(`${app.url}/api/notifications${route}`, { method,
     headers, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -481,10 +481,19 @@ try {
   await stop(app);
   app = await start({
     Push__Enabled: 'true',
+    Push__AllowedOrigin: 'https://fieldline.online',
     // Prevent external Firebase calls while testing the API and durable outbox.
     GOOGLE_APPLICATION_CREDENTIALS: path.join(temporary, 'missing-firebase-credentials.json'),
   });
   await waitFor(async () => (await rabbit(`queues/${vhost}/${queue}`)).consumers === 1, 'push event consumer');
+  for (const origin of ['https://old.trycloudflare.com', 'http://localhost:5173', 'https://fieldline.online.attacker.test', '']) {
+    const response = await fetch(`${app.url}/api/notifications${pushRoute}`, {
+      method: 'PUT', headers: { Authorization: `Bearer ${jwt()}`, Origin: origin, 'Content-Type': 'application/json' },
+      body: JSON.stringify(browser),
+    });
+    assert.equal(response.status, 403);
+  }
+  console.log('PASS only the canonical domain can register push; old tunnels, localhost and lookalikes are rejected');
   assert.equal((await api(app, pushRoute, 'PUT', '', browser)).status, 401);
   assert.equal((await api(app, pushRoute, 'PUT', serviceToken, browser)).status, 403);
   assert.equal((await api(app, pushRoute, 'PUT', jwt(), { token: ' ' })).status, 400);
@@ -493,6 +502,20 @@ try {
   const { id: subscriptionId } = await registered.json();
   assert.equal((await (await api(app, pushRoute, 'PUT', jwt(), browser)).json()).id, subscriptionId);
   assert.equal((await api(app, `${pushRoute}/${subscriptionId}`, 'DELETE', otherToken)).status, 204);
+
+  const manualPush = await api(app, '', 'POST', adminToken, {
+    userId: adminId, title: 'Manual push notice', message: 'Manual notifications must enter the push outbox',
+  });
+  assert.equal(manualPush.status, 201);
+  const { notificationId: manualPushId } = await manualPush.json();
+  assert.equal(sql(`SELECT SubscriptionId FROM PushDeliveries WHERE NotificationId='${manualPushId}'`).toLowerCase(), subscriptionId);
+  const unregisteredManual = await api(app, '', 'POST', adminToken, {
+    userId: recipientId, title: 'Unregistered recipient', message: 'Inbox only when no browser is registered',
+  });
+  assert.equal(unregisteredManual.status, 201);
+  const { notificationId: unregisteredManualId } = await unregisteredManual.json();
+  assert.equal(Number(sql(`SELECT COUNT(*) FROM PushDeliveries WHERE NotificationId='${unregisteredManualId}'`)), 0);
+  console.log('PASS manual notifications atomically queue push only for the recipient registered browsers');
 
   const pushAlert = event();
   await publish(pushAlert);
