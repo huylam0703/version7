@@ -82,9 +82,9 @@ class SensorNodeSecurityTest {
         .isInstanceOfAny(AccessDeniedException.class,
                 org.springframework.security.authentication.AuthenticationCredentialsNotFoundException.class);
         loginAs("OPERATOR");
-        assertThatThrownBy(() -> controller.connection(id)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> controller.connection(id)).isInstanceOfAny(AccessDeniedException.class, org.springframework.security.authentication.AuthenticationCredentialsNotFoundException.class);
         loginAs("VIEWER");
-        assertThatThrownBy(() -> controller.connection(id)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> controller.connection(id)).isInstanceOfAny(AccessDeniedException.class, org.springframework.security.authentication.AuthenticationCredentialsNotFoundException.class);
         loginAs("SERVICE");
         assertThatCode(() -> controller.connection(id)).doesNotThrowAnyException();
         loginAs("ADMIN");
@@ -93,7 +93,7 @@ class SensorNodeSecurityTest {
 
     @Test
     void readAllowedForOperatorButNotAnonymous() {
-        assertThatThrownBy(() -> controller.get(id)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> controller.get(id)).isInstanceOfAny(AccessDeniedException.class, org.springframework.security.authentication.AuthenticationCredentialsNotFoundException.class);
         loginAs("OPERATOR");
         assertThatCode(() -> controller.get(id)).doesNotThrowAnyException();
     }

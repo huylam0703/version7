@@ -22,7 +22,7 @@ public class UavController {
     private final UavService service;
 
     @GetMapping
-    @PreAuthorize("@access.read()")
+    @PreAuthorize("hasAnyRole('ADMIN','OPERATOR','SERVICE')")
     public PageDto<UavResponse> list(@RequestParam(required = false) UUID farmId,
                                      @RequestParam(required = false) String status,
                                      @RequestParam(defaultValue = "1") int page,
@@ -33,19 +33,19 @@ public class UavController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("@access.deviceWrite()")
+    @PreAuthorize("hasAnyRole('ADMIN','OPERATOR')")
     public UavResponse create(@Valid @RequestBody CreateUavRequest body) {
         return service.create(body);
     }
 
     @GetMapping("/{uavId}")
-    @PreAuthorize("@access.read()")
+    @PreAuthorize("hasAnyRole('ADMIN','OPERATOR','SERVICE')")
     public UavResponse get(@PathVariable UUID uavId) {
         return service.get(uavId);
     }
 
     @PatchMapping("/{uavId}")
-    @PreAuthorize("@access.deviceWrite()")
+    @PreAuthorize("hasAnyRole('ADMIN','OPERATOR')")
     public UavResponse update(@PathVariable UUID uavId, @Valid @RequestBody UpdateUavRequest body) {
         return service.update(uavId, body);
     }

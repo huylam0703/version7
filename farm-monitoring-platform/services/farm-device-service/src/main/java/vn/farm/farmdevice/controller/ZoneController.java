@@ -21,7 +21,7 @@ public class ZoneController {
     private final ZoneService zoneService;
 
     @GetMapping("/api/v1/farms/{farmId}/zones")
-    @PreAuthorize("@access.read()")
+    @PreAuthorize("hasAnyRole('ADMIN','OPERATOR','SERVICE')")
     public PageDto<Response> list(@PathVariable UUID farmId,
                                   @RequestParam(required = false) String status,
                                   @RequestParam(defaultValue = "1") int page,
@@ -32,19 +32,19 @@ public class ZoneController {
 
     @PostMapping("/api/v1/farms/{farmId}/zones")
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("@access.admin()")
+    @PreAuthorize("hasAnyRole('ADMIN','OPERATOR')")
     public Response create(@PathVariable UUID farmId, @Valid @RequestBody CreateRequest body) {
         return zoneService.create(farmId, body);
     }
 
     @GetMapping("/api/v1/zones/{zoneId}")
-    @PreAuthorize("@access.read()")
+    @PreAuthorize("hasAnyRole('ADMIN','OPERATOR','SERVICE')")
     public Response get(@PathVariable UUID zoneId) {
         return zoneService.get(zoneId);
     }
 
     @PatchMapping("/api/v1/zones/{zoneId}")
-    @PreAuthorize("@access.admin()")
+    @PreAuthorize("hasAnyRole('ADMIN','OPERATOR')")
     public Response update(@PathVariable UUID zoneId, @Valid @RequestBody UpdateRequest body) {
         return zoneService.update(zoneId, body);
     }

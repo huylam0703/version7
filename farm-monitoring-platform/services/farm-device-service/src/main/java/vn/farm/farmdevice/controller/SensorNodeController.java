@@ -34,7 +34,7 @@ public class SensorNodeController {
     private final NodeRegistrationService nodeRegistrationService;
 
     @GetMapping
-    @PreAuthorize("@access.read()")
+    @PreAuthorize("hasAnyRole('ADMIN','OPERATOR','SERVICE')")
     public PageDto<NodeResponse> list(@RequestParam(required = false) UUID farmId,
                                       @RequestParam(required = false) UUID zoneId,
                                       @RequestParam(required = false) String status,
@@ -47,13 +47,13 @@ public class SensorNodeController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("@access.deviceWrite()")
+    @PreAuthorize("hasAnyRole('ADMIN','OPERATOR')")
     public NodeResponse create(@Valid @RequestBody CreateNodeRequest body) {
         return service.create(body);
     }
 
     @GetMapping("/{nodeId}")
-    @PreAuthorize("@access.read()")
+    @PreAuthorize("hasAnyRole('ADMIN','OPERATOR','SERVICE')")
     public NodeResponse get(@PathVariable UUID nodeId) {
         return service.get(nodeId);
     }
@@ -66,7 +66,7 @@ public class SensorNodeController {
     }
 
     @PatchMapping("/{nodeId}")
-    @PreAuthorize("@access.deviceWrite()")
+    @PreAuthorize("hasAnyRole('ADMIN','OPERATOR')")
     public NodeResponse update(@PathVariable UUID nodeId, @Valid @RequestBody UpdateNodeRequest body) {
         // lastSeenAt do thiết bị/service báo; OPERATOR không được tự sửa để tránh giả mạo.
         if (body.lastSeenAt() != null && !access.internal())
@@ -75,7 +75,7 @@ public class SensorNodeController {
     }
 
     @PostMapping("/{nodeId}/rotate-credential")
-    @PreAuthorize("@access.deviceWrite()")
+    @PreAuthorize("hasAnyRole('ADMIN','OPERATOR')")
     public RotateCredentialResponse rotate(@PathVariable UUID nodeId, @Valid @RequestBody RotateCredentialRequest body) {
         return service.rotateCredential(nodeId, body.newAuthKey());
     }

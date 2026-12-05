@@ -14,7 +14,7 @@ public class SensorTypeController {
     private final SensorTypeService service;
 
     @GetMapping("/api/v1/sensor-types")
-    @PreAuthorize("@access.read()")
+    @PreAuthorize("hasAnyRole('ADMIN','OPERATOR','SERVICE')")
     public List<TypeResponse> list() {
         return service.list();
     }

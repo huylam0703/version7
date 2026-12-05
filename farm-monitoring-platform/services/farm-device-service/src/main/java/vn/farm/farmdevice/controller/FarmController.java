@@ -29,7 +29,7 @@ public class FarmController implements FarmsApi {
     private final FarmService farmService;
 
     @Override
-    @PreAuthorize("@access.admin()")
+    @PreAuthorize("hasAnyRole('ADMIN','OPERATOR')")
     public ResponseEntity<FarmDto> createFarm(CreateFarmRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(FarmMapper.toDto(farmService.create(request)));
@@ -37,13 +37,13 @@ public class FarmController implements FarmsApi {
 
     /** operationId getFarm đã có trong farm-device.v1.yaml. */
     @Override
-    @PreAuthorize("@access.read()")
+    @PreAuthorize("hasAnyRole('ADMIN','OPERATOR','SERVICE')")
     public ResponseEntity<FarmDto> getFarm(UUID farmId) {
         return ResponseEntity.ok(FarmMapper.toDto(farmService.get(farmId)));
     }
 
     @GetMapping("/api/v1/farms")
-    @PreAuthorize("@access.read()")
+    @PreAuthorize("hasAnyRole('ADMIN','OPERATOR','SERVICE')")
     public PageDto<FarmDto> listFarms(@RequestParam(required = false) String keyword,
                                       @RequestParam(required = false) String status,
                                       @RequestParam(defaultValue = "1") int page,
@@ -54,7 +54,7 @@ public class FarmController implements FarmsApi {
     }
 
     @PatchMapping("/api/v1/farms/{farmId}")
-    @PreAuthorize("@access.admin()")
+    @PreAuthorize("hasAnyRole('ADMIN','OPERATOR')")
     public FarmDto updateFarm(@PathVariable UUID farmId, @Valid @RequestBody UpdateRequest body) {
         return FarmMapper.toDto(farmService.update(farmId, body));
     }

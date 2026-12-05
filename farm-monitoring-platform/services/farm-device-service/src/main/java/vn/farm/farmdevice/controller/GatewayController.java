@@ -22,7 +22,7 @@ public class GatewayController {
     private final GatewayService service;
 
     @GetMapping
-    @PreAuthorize("@access.read()")
+    @PreAuthorize("hasAnyRole('ADMIN','OPERATOR','SERVICE')")
     public PageDto<GatewayResponse> list(@RequestParam(required = false) UUID uavId,
                                          @RequestParam(required = false) String status,
                                          @RequestParam(defaultValue = "1") int page,
@@ -33,19 +33,19 @@ public class GatewayController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @PreAuthorize("@access.deviceWrite()")
+    @PreAuthorize("hasAnyRole('ADMIN','OPERATOR')")
     public GatewayResponse create(@Valid @RequestBody CreateGatewayRequest body) {
         return service.create(body);
     }
 
     @GetMapping("/{gatewayId}")
-    @PreAuthorize("@access.read()")
+    @PreAuthorize("hasAnyRole('ADMIN','OPERATOR','SERVICE')")
     public GatewayResponse get(@PathVariable UUID gatewayId) {
         return service.get(gatewayId);
     }
 
     @PatchMapping("/{gatewayId}")
-    @PreAuthorize("@access.deviceWrite()")
+    @PreAuthorize("hasAnyRole('ADMIN','OPERATOR')")
     public GatewayResponse update(@PathVariable UUID gatewayId, @Valid @RequestBody UpdateGatewayRequest body) {
         return service.update(gatewayId, body);
     }

@@ -18,7 +18,7 @@ public class FarmSummaryController {
 
     /** "/summary" là đường dẫn cố định nên được ưu tiên hơn "/api/v1/farms/{farmId}". */
     @GetMapping("/api/v1/farms/summary")
-    @PreAuthorize("@access.read()")
+    @PreAuthorize("hasAnyRole('ADMIN','OPERATOR','SERVICE')")
     @Operation(summary = "Thống kê Farm, Zone, Sensor Node, UAV, Gateway theo trạng thái",
             description = "Không truyền farmId thì thống kê toàn bộ. Gateway chỉ tính khi đã gắn vào UAV của farm.")
     public FarmSummaryResponse summary(
